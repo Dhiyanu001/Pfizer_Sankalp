@@ -134,7 +134,7 @@ function show(id) {
   tabs.forEach(b => b.setAttribute('aria-selected', b.getAttribute('aria-controls') === id));
   document.querySelectorAll('section.tab').forEach(s => { s.hidden = s.id !== id; });
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
-  const r = {outlook: renderOutlook, claim: initClaim, planner: initPlanner, radar: renderRadar, growth: renderGrowth, monthly: loadMonthly}[id];
+  const r = {outlook: renderOutlook, claim: initClaim, planner: initPlanner, radar: renderRadar, growth: renderGrowth, fefo: renderFEFO, monthly: loadMonthly}[id];
   if (r && !S.loaded[id]) { S.loaded[id] = 1; Promise.resolve(r()).catch(e => { S.loaded[id] = 0; console.error(e); }); }
 }
 tabs.forEach(b => b.addEventListener('click', () => show(b.getAttribute('aria-controls'))));
@@ -440,6 +440,83 @@ function renderDiagnosis() {
   lineChart($('ch-rsl'), {xs: dates, xFmt: dl, series: ser('rslLow', v => v / 1e5), yFmt: (v, t) => t ? '₹' + num(v, 1) + ' L' : num(v)});
   const fe = H.fefo; const ms = [...new Set(fe.map(f => f.month))].sort().slice(-21);
   lineChart($('ch-fefo'), {xs: ms, xFmt: mlabel, yMax: 100, yFmt: (v, t) => t ? pct(v) : v + '%', series: CFAS.map(c => ({name: CITY[c], color: CCOL[c], w: c === 'CF-E01' ? 2.8 : 1.3, pts: fe.filter(f => f.cnf === c && ms.includes(f.month)).map(f => [f.month, f.pct])}))});
+}
+
+/* ---------------- FEFO monitor ---------------- */
+S.fefoDetail = null;
+async function renderFEFO() {
+  const fe = S.F.health.fefo;
+  const ms = [...new Set(fe.map(f => f.month))].sort().slice(-21);
+  const lastMonth = ms[ms.length - 1] || '';
+  const e01Now = fe.find(f => f.cnf === 'CF-E01' && f.month === lastMonth)?.pct ?? 0;
+  const alertCfas = CFAS.filter(c => (fe.find(f => f.cnf === c && f.month === lastMonth)?.pct ?? 0) > 40);
+  const e01Snap = [...S.F.health.stock].filter(s => s.cnf === 'CF-E01').sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  $('fe-figs').innerHTML = figs([
+    [pct(e01Now), e01Now > 40 ? 'bad' : 'ok', 'Kolkata FEFO skip, ' + mlabel(lastMonth), 'share of packs shipped past an older batch'],
+    [alertCfas.length ? alertCfas.length + (alertCfas.length === 1 ? ' C&F' : ' C&Fs') + ' in alert' : 'No alerts', alertCfas.length ? 'bad' : 'ok', 'C&Fs above the 40% threshold', alertCfas.length ? alertCfas.map(c => CITY[c]).join(', ') : 'All within norms'],
+    [inr(e01Snap?.rslLow ?? 0), (e01Snap?.rslLow ?? 0) > 1e6 ? 'bad' : 'am', 'Kolkata stock below 60% shelf life', 'latest snapshot · source of future write-offs'],
+    [mlabel(lastMonth), 'sk', 'Latest month of FEFO data', '21-month trend below']
+  ]);
+  legend($('fe-rlg'), CFAS.map(c => [CITY[c], CCOL[c]]));
+  lineChart($('fe-trend'), {xs: ms, xFmt: mlabel, yMax: 100,
+    yFmt: (v, t) => t ? pct(v) : v + '%',
+    ref: {y: 40, label: '40% alert'},
+    series: CFAS.map(c => ({name: CITY[c], color: CCOL[c], w: c === 'CF-E01' ? 2.8 : 1.3,
+      pts: fe.filter(f => f.cnf === c && ms.includes(f.month)).map(f => [f.month, f.pct])}))});
+  if (lastMonth) $('fe-month-lbl').textContent = '(' + mlabel(lastMonth) + ')';
+  loadFEFODetail();
+}
+async function loadFEFODetail() {
+  $('fe-status').textContent = 'Loading current FEFO status and at-risk batches…';
+  $('fe-alerts').hidden = true; $('fe-risk-wrap').hidden = true;
+  try {
+    if (!S.fefoDetail) S.fefoDetail = await api('/api/monthly', {});
+    const fef = S.fefoDetail.fefo, exp = S.fefoDetail.expiry;
+    const ch = fef.chart.slice(0, 6); const mx = Math.max(1, ...ch.map(x => x.value || 0));
+    $('fe-bars').innerHTML =
+      `<div class="count"><span>${fef.count ? fef.count + ' C&F' + (fef.count > 1 ? 's' : '') + ' above the 40% alert threshold · ' + esc(fef.owner) : 'No C&Fs above the 40% alert threshold · ' + esc(fef.owner)}</span></div>` +
+      ch.map(r => `<div class="hbar"><div>${esc(r.label)}</div><div class="t"><i style="width:${((r.value || 0) / mx * 100).toFixed(1)}%;background:${r.value > 40 ? 'var(--pink)' : 'var(--ok)'}"></i></div><div class="vv">${num(r.value, 1)}%</div></div>`).join('') +
+      `<div class="tblbox scroll" style="max-height:200px;margin-top:10px"><table><thead><tr><th>C&F</th><th class="n">FEFO skip %</th><th>Status</th></tr></thead><tbody>${fef.rows.map(r => `<tr><td>${esc(r.cfa)}</td><td class="n" style="color:${r.alert ? 'var(--pink)' : 'inherit'}">${num(r.fefo_skip_pct, 1)}%</td><td>${r.alert ? '<span class="chip rej">Alert</span>' : '<span class="chip ok">OK</span>'}</td></tr>`).join('')}</tbody></table></div>` +
+      `<p class="src">Source: ${esc(fef.source)} · ${esc(fef.clause)}</p>`;
+    const riskRows = exp.rows.filter(r => r.picking === 'Newest first');
+    if (riskRows.length > 0) {
+      $('fe-risk-wrap').hidden = false;
+      $('fe-risk-note').textContent = `${riskRows.length} batch${riskRows.length !== 1 ? 'es' : ''} at FEFO-impacted C&Fs · ${inr(riskRows.reduce((a, r) => a + r.write_off_inr, 0))} projected write-off · ${inr(riskRows.reduce((a, r) => a + r.below_60pct_inr, 0))} already below 60% shelf life`;
+      const riskCfas = [...new Set(riskRows.map(r => r.cnf_code))];
+      $('fe-cfa').innerHTML = '<option value="">All C&Fs</option>' + riskCfas.map(c => `<option value="${esc(c)}">${esc(CITY[c] || c)}</option>`).join('');
+      $('fe-cfa').onchange = () => drawFEFORisk(riskRows);
+      $('fe-dl').hidden = false;
+      $('fe-dl').onclick = () => download('sankalp_fefo_risk.csv', toCSV(riskRows, [['cfa', 'cfa'], ['cnf_code', 'cnf_code'], ['sku_code', 'sku'], ['product', 'product'], ['batch_no', 'batch'], ['expiry', 'expiry'], ['on_hand', r => r.on_hand], ['shelf_life_pct', r => r.shelf_life_left_pct.toFixed(0)], ['picking', 'picking'], ['write_off_inr', r => Math.round(r.write_off_inr)], ['below_60pct_inr', r => Math.round(r.below_60pct_inr)], ['source', 'source']]));
+      drawFEFORisk(riskRows);
+    }
+    const alertFcas = fef.rows.filter(r => r.alert);
+    const e01Alert = alertFcas.find(r => r.cnf_code === 'CF-E01');
+    $('fe-action').innerHTML = alertFcas.length === 0
+      ? `<p class="note" style="color:var(--ok)">FEFO is healthy across all C&Fs this month. Continue monitoring monthly.</p>`
+      : (e01Alert ? `<div class="card"><p><b>CF-E01 Kolkata (${num(e01Alert.fefo_skip_pct, 1)}% skip)</b> — Root cause: BIN software (WMS) change in Feb 2026 defaults to newest-batch-first pick.</p><p><b>Immediate action:</b> Raise a WMS configuration ticket with the 3PL to restore FEFO picking sequence. Until fixed, attach a manual FEFO checklist to every Kolkata outbound and prioritise SKUs where shelf life is below 60%.</p><p><b>Owner:</b> Head of Supply Chain · RDM East &nbsp;·&nbsp; <b>Deadline:</b> 7 days from alert (SC-AGR-CF-003 Sch.4) &nbsp;·&nbsp; <b>Policy:</b> SC-AGR-CF-003 §6.3</p></div>` : '') +
+        alertFcas.filter(r => r.cnf_code !== 'CF-E01').map(r => `<div class="card"><p><b>${esc(r.cfa)} (${num(r.fefo_skip_pct, 1)}% skip)</b> — Investigate pick sequence at this C&amp;F. Confirm whether the 3PL's WMS is configured for FEFO and check for recent system changes. Report root cause within 7 days (SC-AGR-CF-003 Sch.4).</p><p><b>Owner:</b> Regional Distribution Manager &nbsp;·&nbsp; <b>Policy:</b> SC-AGR-CF-003 §6.3</p></div>`).join('') +
+        `<p class="src">Other C&Fs: 9–28% skip rate is typical for manual picking; no WMS defect identified. Monitor monthly in this tab and Monthly actions.</p>`;
+    $('fe-count').textContent = `${fef.count} C&F${fef.count !== 1 ? 's' : ''} in alert`;
+    $('fe-alerts').hidden = false;
+    $('fe-status').textContent = '';
+  } catch (err) {
+    $('fe-status').textContent = 'Could not load: ' + err.message;
+  }
+}
+function drawFEFORisk(allRows) {
+  const cfaFilter = $('fe-cfa').value;
+  const rows = cfaFilter ? allRows.filter(r => r.cnf_code === cfaFilter) : allRows;
+  $('fe-risk-tbl').querySelector('tbody').innerHTML = rows.map(r => `<tr>
+    <td>${esc(r.cfa)}</td>
+    <td>${esc(r.sku)} <span class="lbl">${esc(r.product)}</span></td>
+    <td>${esc(r.batch)}</td><td>${esc(r.expiry)}</td>
+    <td class="n">${num(r.on_hand)}</td>
+    <td class="n" style="color:${r.shelf_life_left_pct < 60 ? 'var(--pink)' : 'inherit'}">${pct(r.shelf_life_left_pct, 0)}</td>
+    <td><span class="chip rej">${esc(r.picking)}</span></td>
+    <td class="n" style="color:var(--pink)">${esc(inr(r.write_off_inr))}</td>
+    <td class="n">${r.below_60pct_inr ? esc(inr(r.below_60pct_inr)) : '—'}</td>
+    <td class="s">${esc(r.source)}</td>
+  </tr>`).join('');
 }
 
 boot().catch(e => { busy(); $('asof').textContent = 'API not reachable – check /api/health'; $('lede').textContent = 'Could not load: ' + e.message; });

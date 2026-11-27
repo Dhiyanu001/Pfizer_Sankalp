@@ -22,6 +22,7 @@
   <button role="tab" id="t-planner" aria-controls="planner" aria-selected="false">Planner</button>
   <button role="tab" id="t-radar" aria-controls="radar" aria-selected="false">Expiry radar</button>
   <button role="tab" id="t-growth" aria-controls="growth" aria-selected="false">Revenue &amp; growth</button>
+  <button role="tab" id="t-fefo" aria-controls="fefo" aria-selected="false">FEFO monitor</button>
   <button role="tab" id="t-monthly" aria-controls="monthly" aria-selected="false">Monthly actions</button>
 </nav>
 <section class="tab" id="outlook" role="tabpanel" aria-labelledby="t-outlook">
@@ -249,8 +250,49 @@
 
 </section>
 
+<section class="tab" id="fefo" role="tabpanel" aria-labelledby="t-fefo" hidden>
+  <h2>FEFO Monitor</h2>
+  <p class="sub">For the Head of Supply Chain and RDM East, monthly. FEFO (First Expiry, First Out) means shipping the oldest batch of each SKU first. When a C&amp;F picks newer batches while older ones sit in stock, the older batch ages toward write-off. Kolkata (CF-E01) began systematic inversion in Feb 2026 after a WMS configuration change. Policy: SC-AGR-CF-003 §6.3.</p>
+
+  <div class="figs" id="fe-figs"></div>
+
+  <div class="card block">
+    <h2>FEFO skip % — 21-month trend</h2>
+    <p class="sub">Share of packs shipped past an older batch of the same SKU at each C&amp;F. Dashed line: 40% alert threshold (SC-AGR-CF-003 §6.3).</p>
+    <div class="legend" id="fe-rlg"></div>
+    <div class="fig" id="fe-trend" role="img" aria-label="FEFO skip percent trend by C&F, 21 months"></div>
+  </div>
+
+  <h2 style="margin-top:28px">Current alert status <span class="lbl" id="fe-month-lbl"></span></h2>
+  <p class="sub">Latest month of dispatch data. Owner: Head of Supply Chain (root cause within 7 days, Sch.4) · SC-AGR-CF-003 §6.3.</p>
+  <p class="status" id="fe-status" role="status"></p>
+  <div id="fe-alerts" hidden>
+    <div id="fe-bars"></div>
+    <div class="count" style="margin-top:8px">
+      <span id="fe-count"></span>
+      <button class="btn ghost" id="fe-dl" type="button" hidden>Download at-risk batches (CSV)</button>
+    </div>
+  </div>
+
+  <div id="fe-risk-wrap" hidden>
+    <h2 style="margin-top:28px">Batches at risk — picking sequence violation</h2>
+    <p class="sub">These batches are at a C&amp;F currently picking newest-first. Each pack shipped out of FEFO sequence leaves an older batch behind to age toward the 60% shelf-life line and eventual write-off. Sorted by projected write-off value.</p>
+    <div class="ctl"><label for="fe-cfa">Filter by C&amp;F<select id="fe-cfa"><option value="">All C&amp;Fs</option></select></label></div>
+    <p id="fe-risk-note" class="note bad" style="margin:8px 0"></p>
+    <div class="tblbox scroll"><table id="fe-risk-tbl">
+      <thead><tr><th>C&amp;F</th><th>SKU</th><th>Batch</th><th>Expiry</th><th class="n">On hand</th><th class="n">Shelf life %</th><th>Picking</th><th class="n">Write-off ₹</th><th class="n">Below 60% ₹</th><th class="s">Source</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="src">Source: cnf_stock_snapshot.csv consumed at the outward rate; picking mode from primary_sales.csv last month.</p>
+  </div>
+
+  <div class="card block" style="margin-top:28px">
+    <h2>What to do</h2>
+    <div id="fe-action"><p class="sub">Loading corrective actions…</p></div>
+  </div>
+</section>
+
 <section class="tab" id="monthly" role="tabpanel" aria-labelledby="t-monthly" hidden>
-  <h2>Monthly actions</h2>
   <p class="sub">Six checks run in parallel in the graph, each a plain-Python rule with its owner and policy clause. Open a card for its rows and sources; download any list for the meeting.</p>
   <p class="status" id="m-status" role="status"></p>
   <div id="m-out" hidden><div id="m-banner" class="banner"></div><div class="mcards" id="m-cards"></div><p class="meta" id="m-meta"></p></div>
