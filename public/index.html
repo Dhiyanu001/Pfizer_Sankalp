@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sankalp Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+<div class="brand"><div class="nm"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="none" stroke="#8fd3ff" stroke-width="1.5"/><circle cx="11" cy="11" r="5.5" fill="none" stroke="#8fd3ff" stroke-width="1" opacity=".6"/><path d="M11 11 L18 6" stroke="#ff5c8a" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="1.8" fill="#fff"/></svg>Sankalp pilot · LangGraph</div><span class="pill" id="asof">Loading…</span></div>
+<header>
+  <h1>What will expire, sell and run short next</h1>
+  <p class="lede" id="lede">Running the forward view…</p>
+  <div class="hero" id="hero"></div>
+</header>
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button role="tab" id="t-outlook" aria-controls="outlook" aria-selected="true">Outlook</button>
+  <button role="tab" id="t-claim" aria-controls="claim" aria-selected="false">Claim check</button>
+  <button role="tab" id="t-planner" aria-controls="planner" aria-selected="false">Planner</button>
+  <button role="tab" id="t-radar" aria-controls="radar" aria-selected="false">Expiry radar</button>
+  <button role="tab" id="t-growth" aria-controls="growth" aria-selected="false">Revenue &amp; growth</button>
+  <button role="tab" id="t-monthly" aria-controls="monthly" aria-selected="false">Monthly actions</button>
+</nav>
+<section class="tab" id="outlook" role="tabpanel" aria-labelledby="t-outlook">
+  <div class="subtabs" role="tablist" aria-label="Outlook views"><button type="button" role="tab" id="ot-ahead" aria-controls="o-ahead" aria-selected="true">The year ahead</button><button type="button" role="tab" id="ot-diag" aria-controls="o-diag" aria-selected="false">Diagnosis</button></div>
+<div id="o-ahead" role="tabpanel" aria-labelledby="ot-ahead">
+  <div class="g21 block">
+    <div class="card"><h2 id="o-h-time">Stock turning short-dated over the next 12 months</h2><p class="sub">₹ at PTS, all C&amp;Fs. Pink: stock projected still on hand when it falls below 60% shelf life, so stockists may refuse it (CO-POL-014 §7.1). Red: still on hand 60 days before expiry, when it is blocked and written off (§7.2).</p>
+      <div class="legend"><span><i class="sq" style="background:var(--pink)"></i>Falls below 60% shelf life</span><span><i class="sq" style="background:#c2185b"></i>Blocked, write-off</span></div>
+      <div class="fig" id="o-time" role="img" aria-label="Monthly value of stock falling below 60 percent shelf life and blocked"></div></div>
+    <div class="card"><h2>Where the risk sits</h2><p class="sub">Each C&amp;F scored 0–100 on six risks (details on Expiry radar). Kolkata against Lucknow and the network median.</p>
+      <div class="legend" id="o-rlg"></div><div class="fig rad" id="o-radar" role="img" aria-label="Risk radar for Kolkata, Lucknow and network median"></div></div>
+  </div>
+  <div class="g21 block">
+    <div class="card"><h2>Revenue ahead, at today's prices and with a price rise</h2><p class="sub">Forecast primary sales at PTS for the next 12 months (shares from the last 2 quarters, schemes as today). The dashed line applies the price scenario set on Revenue &amp; growth.</p>
+      <div class="legend"><span><i style="background:var(--sky)"></i>Forecast at today's PTS</span><span><i class="d" style="background:var(--ok);color:var(--ok)"></i>With price scenario</span><span><i style="background:#fff"></i>Last 12 months (actual)</span></div>
+      <div class="fig" id="o-rev" role="img" aria-label="Monthly revenue: last 12 months actual and next 12 months forecast"></div></div>
+    <div class="card"><h2>Best moves to grow revenue</h2><p class="sub">Sized from the data; they overlap, so don't add them up.</p><div id="o-sug"></div><p class="src">All suggestions and how they are sized: Revenue &amp; growth tab.</p></div>
+  </div>
+</div>
+<div id="o-diag" role="tabpanel" aria-labelledby="ot-diag" hidden>
+  <h2>Diagnosis: expiry claims against free goods and the 3% cap</h2>
+  <p class="sub">Per fiscal quarter, % of primary sales at PTS. Fill rate = invoiced ÷ ordered packs per order line. Quarters still in progress are marked.</p>
+  <div class="legend" id="lg-main"></div>
+  <div class="fig" id="ch-main" role="img" aria-label="Quarterly expiry claims and free goods as percent of primary sales, with fill rate"></div>
+  <p class="src">Source: primary_sales.csv and expiry_claims.csv (Near expiry + Expired). Cap: CO-POL-014 §4.4.</p>
+  <div class="block" style="margin-top:26px">
+    <h2>Problems, sized on the last 12 months of data</h2>
+    <p class="sub">Sized under the claims policy (CO-POL-014). Recoverable is a stated planning assumption per problem.</p>
+    <div id="probs"></div>
+  </div>
+  <h2>C&amp;F health</h2>
+  <div class="legend" id="lg-cfa"></div>
+  <div class="grid2 block">
+    <div><h3>Median months of cover</h3><p class="sub">Norm 2 months (SC-AGR-CF-003 Sch.2 §2.2).</p><div class="fig sm" id="ch-cover" role="img" aria-label="Months of cover by C&F"></div></div>
+    <div><h3>SKUs at zero stock, of 36</h3><p class="sub">Snapshot rows with zero quantity.</p><div class="fig sm" id="ch-zero" role="img" aria-label="SKUs out of stock by C&F"></div></div>
+    <div><h3>Picks that skipped an older batch, %</h3><p class="sub">FEFO required (§6.3).</p><div class="fig sm" id="ch-fefo" role="img" aria-label="FEFO skip percent by C&F"></div></div>
+    <div><h3>Stock below 60% shelf life, ₹ lakh</h3><p class="sub">Stockists may refuse it (CO-POL-014 §7.1).</p><div class="fig sm" id="ch-rsl" role="img" aria-label="Stock below 60 percent shelf life by C&F"></div></div>
+  </div>
+  <p class="src">Source: cnf_stock_snapshot.csv; FEFO from primary_sales.csv joined to batch_master.csv.</p>
+</div>
+</section>
+
+<section class="tab" id="claim" role="tabpanel" aria-labelledby="t-claim" hidden>
+  <h2>Submit a claim: does it qualify?</h2>
+  <p class="sub">For the Commercial Finance claims desk. Enter the claim as the stockist filed it and get an instant verdict under the claims policy (CO-POL-014 §5), checked against the batch master, Pfizer's invoices to that stockist and every claim already in the register. The rules come from CO-POL-014; each check shows its clause. A person approves every credit note.</p>
+  <form id="nc" class="card">
+    <div class="form">
+      <label class="fld" for="nc-date">Claim date<input type="date" id="nc-date" required></label>
+      <label class="fld" for="nc-stk">Stockist code<input type="text" id="nc-stk" list="dl-stk" placeholder="STK0025" required autocomplete="off"></label>
+      <label class="fld" for="nc-batch">Batch number<input type="text" id="nc-batch" placeholder="F2440122" required autocomplete="off"></label>
+      <label class="fld" for="nc-type">Claim type<select id="nc-type"><option>Near expiry</option><option>Expired</option><option>Breakage in transit</option><option>Short supply</option></select></label>
+      <label class="fld" for="nc-qty">Quantity (packs)<input type="number" id="nc-qty" min="1" step="1" required></label>
+      <label class="fld" for="nc-inv">Original invoice no.<input type="text" id="nc-inv" placeholder="blank if none" autocomplete="off"></label>
+      <label class="fld" for="nc-exp">Expiry as claimed (optional)<input type="date" id="nc-exp"></label>
+    </div>
+    <datalist id="dl-stk"></datalist>
+    <div class="ctl" style="margin:0"><button class="btn" type="submit" id="nc-go">Check claim</button>
+      <button class="chip-btn" type="button" data-ex="dup">Example: a resubmitted claim</button>
+      <button class="chip-btn" type="button" data-ex="ok">Example: a clean claim</button>
+      <button class="chip-btn" type="button" data-ex="late">Example: filed too late</button></div>
+    <p class="status" id="nc-status" role="status"></p>
+    <div id="nc-out"></div>
+  </form>
+
+  <h2 style="margin-top:28px">Check an email from the claims mailbox</h2>
+  <p class="sub">A model reads the email into fields; the same policy rules decide. Instructions written inside an email are ignored.</p>
+  <form id="em" class="card">
+    <div class="ctl"><label for="em-pick" style="flex:1">Mailbox email (1–16 Oct 2026)<select id="em-pick"><option value="">Loading…</option></select></label><button class="btn" type="submit" id="em-go">Check email</button></div>
+    <details id="em-paste"><summary>Or paste an email</summary>
+      <div class="form"><label class="fld" for="em-stk">Stockist code<input id="em-stk" placeholder="STK0117"></label><label class="fld" for="em-date">Received<input id="em-date" type="date"></label></div>
+      <label class="fld" for="em-body">Email text<textarea id="em-body" rows="4"></textarea></label>
+    </details>
+    <p class="status" id="em-status" role="status"></p>
+    <div id="em-out"></div>
+  </form>
+
+  <h2 style="margin-top:28px">Check a batch of claims</h2>
+  <p class="sub">Upload or paste rows in the claims-register CSV layout (claim_no, claim_date, stockist_code, sku_code, batch_no, expiry_date_as_claimed, qty_claimed, claim_value_inr, claim_type, original_invoice_ref). Checked against the register and each other; nothing is saved.</p>
+  <div class="ctl"><input type="file" id="bc-file" accept=".csv,text/csv" aria-label="Claims CSV file"><button class="btn ghost" id="bc-go" type="button">Check pasted rows</button></div>
+  <textarea id="bc-txt" rows="3" aria-label="Paste claims CSV" placeholder="claim_no,claim_date,stockist_code,sku_code,batch_no,expiry_date_as_claimed,qty_claimed,claim_value_inr,claim_type,original_invoice_ref"></textarea>
+  <div id="bc-out"></div>
+
+  <h2 style="margin-top:28px">The register under the claims policy</h2>
+  <p class="sub">Every claim in the register re-checked in date order: what would have been stopped before a credit note.</p>
+  <div class="figs" id="r-figs"></div>
+  <div class="ctl">
+    <label for="r-ver">Verdict<select id="r-ver"><option value="">All</option><option selected>Reject</option><option>Needs a person</option><option>Pass</option></select></label>
+    <label for="r-st">Register status<select id="r-st"><option value="">All</option><option>Credited</option><option>Pending</option><option>Rejected</option></select></label>
+    <label for="r-rule">Rule<select id="r-rule"><option value="">Any</option></select></label>
+    <label for="r-q">Claim, stockist or batch<input type="search" id="r-q" placeholder="e.g. STK0025"></label>
+  </div>
+  <div class="count"><span id="r-count"></span><button class="btn ghost" id="r-dl" type="button">Download (CSV)</button></div>
+  <div class="tblbox scroll"><table id="r-tbl"><thead><tr><th>Claim</th><th>Date</th><th>Stockist</th><th>Batch</th><th>Type</th><th class="n">Qty</th><th class="n">Value ₹</th><th>Status</th><th>Verdict</th><th>Why</th><th>Source</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="tab" id="planner" role="tabpanel" aria-labelledby="t-planner" hidden>
+  <h2>Planner: how much should each C&amp;F get?</h2>
+  <p class="sub">For Demand Planning, monthly. Choose the settings or type a question. Code does every number: national seasonal forecast × each C&amp;F's recent share of orders, then a dispatch plan per the C&amp;F contract (top up to 2 months, one shipment ≤ 1.2 months). The model only reads a typed question and writes a summary; a summary with any number the code did not produce is rejected.</p>
+  <form id="pf" class="card">
+    <div class="form">
+      <label class="fld" for="p-cfa">C&amp;F<select id="p-cfa"></select></label>
+      <label class="fld" for="p-sku">SKU<select id="p-sku"></select></label>
+      <label class="fld" for="p-h">Months ahead<select id="p-h"><option>3</option><option selected>6</option><option>9</option><option>12</option></select></label>
+      <label class="fld" for="p-sh">Shares from<select id="p-sh"><option value="last_quarter">Last quarter</option><option value="last_2_quarters" selected>Last 2 quarters</option><option value="last_4_quarters">Last 4 quarters</option><option value="fy25">FY25 (today's shares)</option></select></label>
+      <label class="fld" for="p-sc">Quarter-end schemes<select id="p-sc"><option value="keep">Keep as today</option><option value="guard">Exclude "Do not offer" stockists</option><option value="stop">Stop</option></select></label>
+      <label class="fld" for="p-g">Demand change <output id="p-go">0%</output><input type="range" id="p-g" min="-20" max="30" step="5" value="0"></label>
+    </div>
+    <label class="fld" for="p-q">Or ask in your own words (optional)<input id="p-q" type="text" placeholder="What if we stop the December scheme for Lucknow amoxicillin?"></label>
+    <div class="ctl" style="margin:10px 0 0" id="p-ex">
+      <button type="button" class="chip-btn">Lucknow, next 6 months, Amox-Clav, shares from the last 2 quarters</button>
+      <button type="button" class="chip-btn">Kolkata for the next 3 months on refreshed shares, all SKUs</button>
+      <button type="button" class="chip-btn">Stop quarter-end schemes across the network for 12 months</button>
+      <button class="btn" type="submit" id="p-go-btn" style="margin-left:auto">Run plan</button>
+    </div>
+    <p class="status" id="p-status" role="status"></p>
+  </form>
+  <div id="p-extra"></div>
+  <div id="p-out" hidden>
+    <div id="p-banner" class="banner"></div>
+    <ul id="p-flags" class="flags"></ul>
+    <div class="figs" id="p-figs"></div>
+    <div class="card block"><div class="legend"><span><i style="background:#fff"></i>Ordered</span><span><i style="background:var(--sky)"></i>Invoiced</span><span><i class="d" style="background:var(--pink);color:var(--pink)"></i>Forecast</span><span><i class="d" style="background:var(--g2);color:var(--g2)"></i>FY25 split</span><span><i class="sq" style="background:var(--amber)"></i>Planned dispatch</span></div>
+      <div class="fig" id="p-chart" role="img" aria-label="Monthly demand history, forecast and planned dispatch"></div></div>
+    <div class="card block" id="p-cfa-wrap"><h3>By C&amp;F: forecast vs FY25 split</h3><div id="p-cfa-bars"></div></div>
+    <div class="tblbox scroll"><table id="p-tbl"><thead><tr><th>Month</th><th class="n">Forecast</th><th class="n">FY25 split</th><th class="n">Opening stock</th><th class="n">Dispatch</th><th class="n">Closing stock</th><th class="n">Shortfall</th></tr></thead><tbody></tbody></table></div>
+    <p class="meta" id="p-meta"></p>
+  </div>
+</section>
+<section class="tab" id="radar" role="tabpanel" aria-labelledby="t-radar" hidden>
+  <h2>Expiry radar</h2>
+  <p class="sub">For the Head of Supply Chain and regional distribution managers, monthly. The radar covers every stock point in the latest snapshot. The CDC (Bhiwandi) holds no stock in these extracts; add its stock to cnf_stock_snapshot.csv (cnf_code such as CDC-BHW) and it appears as a seventh point.</p>
+  <div class="ctl"><div class="fld">Compare<div class="checks" id="rd-pick"></div></div></div>
+  <div class="g21 block">
+    <div class="card"><div class="fig rad" id="rd-radar" role="img" aria-label="Risk radar by stock point"></div></div>
+    <div class="card"><h3>What the axes measure</h3><div class="scroll"><table id="rd-tbl"><thead><tr><th>Stock point</th><th class="n">Score</th><th class="n">Cover (m)</th><th class="n">Short-dated 6m</th><th class="n">FEFO skip</th><th class="n">Write-off 12m</th><th class="n">SKUs out</th><th class="n">Batches/SKU</th></tr></thead><tbody></tbody></table></div>
+      <p class="src">Score 100 = worst. Cover: months of stock (norm 2; 6+ scores 100). Short-dated: share of stock value falling below 60% shelf life in 6 months (25% scores 100). FEFO skip: % of packs shipped past an older batch last month. Write-off: share projected to be blocked within 12 months (5% scores 100). SKUs out: % of SKUs at zero (50% scores 100). Batches per SKU: ageing stock (5 scores 100).</p></div>
+  </div>
+  <h2 style="margin-top:8px">Each distribution centre at a glance</h2>
+  <p class="sub">Three donuts per centre: stock by shelf life left (latest snapshot, projected), claims logged in the last 12 months by type, and demand ordered in the last 12 months by therapy area. Hover a slice for its value. Click a centre to list its distributors below.</p>
+  <div class="grid3 block" id="dc-legend"></div>
+  <div class="card block"><h3>Network: each centre's share</h3><div class="grid3" id="dc-net"></div></div>
+  <div class="grid3 block" id="dc-cards"></div>
+  <h2 id="ds-h">Distributors</h2>
+  <p class="sub">Every stockist billed by the chosen centre, last 12 months: purchases, share of the centre, fill rate, orders lost to stock-outs, claims and how the claim checker rates them, and how many SKUs the scheme guard would hold back. E-pharmacy and medical-rep what-ifs are on the Revenue &amp; growth tab.</p>
+  <div class="ctl"><label for="ds-cfa">Centre<select id="ds-cfa"></select></label><label for="ds-q">Search<input type="search" id="ds-q" placeholder="name, code or city"></label></div>
+  <div class="count"><span id="ds-count"></span><button class="btn ghost" id="ds-dl">Download distributors (CSV)</button></div>
+  <div class="tblbox scroll block"><table id="ds-tbl"><thead><tr><th>Distributor</th><th>City</th><th class="n">Purchases 12m</th><th class="n">Share</th><th class="n">Fill rate</th><th class="n">Lost to stock-outs</th><th class="n">Claims 12m</th><th class="n">Claims % of purchases</th><th>Claim checker</th><th>Scheme guard</th><th>Last order</th><th>Source</th></tr></thead><tbody></tbody></table></div>
+  <div class="ctl"><label for="rd-cfa">Stock point<select id="rd-cfa"></select></label><label for="rd-m">Measure<select id="rd-m"><option value="rsl">Falls below 60% shelf life</option><option value="block">Blocked (write-off)</option></select></label></div>
+  <div class="card block"><h2 id="rd-h">Month by month</h2><div class="fig sm" id="rd-time" role="img" aria-label="Monthly value at risk for the chosen stock point"></div></div>
+  <div class="card block"><h2>Heatmap: which SKUs, which month</h2><p class="sub">₹ lakh at PTS projected on hand when it crosses the line, by SKU and month. Darker = more.</p><div class="tblbox scroll"><table class="heat" id="rd-heat"></table></div></div>
+  <div class="count"><span id="rd-count"></span><button class="btn ghost" id="rd-dl">Download batches (CSV)</button></div>
+  <div class="tblbox scroll"><table id="rd-bt"><thead><tr><th>Stock point</th><th>SKU</th><th>Batch</th><th>Expiry</th><th class="n">On hand</th><th class="n">Shelf life now</th><th>Below 60% in</th><th class="n">Packs then</th><th class="n">₹ then</th><th class="n">Write-off ₹</th><th>Picking</th><th>Source</th></tr></thead><tbody></tbody></table></div>
+  <p class="src">Source: latest cnf_stock_snapshot rows and batch_master expiry; each batch consumed at its stock point's rolling outward rate. Assumes no new inbound of older batches.</p>
+</section>
+<section class="tab" id="growth" role="tabpanel" aria-labelledby="t-growth" hidden>
+  <h2>If prices go up</h2>
+  <p class="sub">For the CFO and Sales, ahead of the April price list. Scheduled (NLEM) packs may rise only by the WPI change NPPA notifies under DPCO 2013 para 16(2); the last one, from 1 Apr 2026, was 0.64956%. Non-scheduled packs may rise at most 10% of MRP in 12 months (para 20). New prices bill from the first billing day of the effective month (CO-POL-014 §6.1); stock already with the trade sells at the printed MRP (§6.3).</p>
+  <div class="ctl">
+    <label for="g-s">Scheduled packs, % rise<input type="number" id="g-s" step="0.01" min="0" value="0.65"></label>
+    <label for="g-n">Non-scheduled packs, % rise<input type="number" id="g-n" step="0.5" min="0" value="5"></label>
+    <label for="g-e">Effective from<input type="month" id="g-e"></label>
+    <label for="g-el">Volume response <output id="g-elo">0.0</output><input type="range" id="g-el" min="-1" max="0" step="0.1" value="0"></label>
+    <button class="btn ghost" id="g-reset" type="button">Clear SKU overrides</button>
+  </div>
+  <div class="figs" id="g-figs"></div>
+  <div id="g-warn"></div>
+  <div class="card block"><div class="legend"><span><i style="background:var(--sky)"></i>At today's PTS</span><span><i class="d" style="background:var(--ok);color:var(--ok)"></i>With the price rise</span></div><div class="fig sm" id="g-ch" role="img" aria-label="Monthly revenue with and without the price rise"></div></div>
+  <div class="count"><span>Change any SKU's rise in the table; blank uses the default above.</span><button class="btn ghost" id="g-dl">Download (CSV)</button></div>
+  <div class="tblbox scroll"><table id="g-tbl"><thead><tr><th>SKU</th><th>Area</th><th>Scheduled</th><th class="n">PTS now</th><th class="n">% rise</th><th class="n">New PTS</th><th class="n">12-month revenue now</th><th class="n">With rise</th><th class="n">Uplift</th></tr></thead><tbody></tbody></table></div>
+  <p class="src">Revenue = forecast packs (Planner, last 2 quarters' shares, schemes as today) × PTS. Volume response = % change in packs for each 1% price change; prescription demand usually moves little, so 0 is the default. A rise above the legal limit is flagged, not blocked.</p>
+
+  <h2 style="margin-top:30px">Season plan</h2>
+  <p class="sub">How much each therapy area sells in each quarter against an average quarter (complete fiscal years), and orders lost to stock-outs in the last 12 months.</p>
+  <div class="tblbox scroll block"><table class="heat" id="s-heat"></table></div>
+  <div class="card block"><h2>Suggestions to grow revenue</h2><p class="sub">Each sized from the data, with an owner and when to act. They overlap (a season stock-out is also a North stock-out), so don't add them up.</p><div id="s-sug"></div></div>
+
+  <h2 style="margin-top:30px">A new hospital or medical store opens</h2>
+  <p class="sub">For the NSM and Demand Planning, before accepting a new account (inbox, 16 Oct: a 200-bed hospital in Gorakhpur asked Royal Pharma for supply; Lucknow had 6 items out of stock). The ramp-up follows the 6 stockists appointed in UP since Nov 2025; the SKU mix is the C&amp;F's own. Monthly value is your estimate.</p>
+  <form id="no" class="card">
+    <div class="form">
+      <label class="fld" for="no-type">Type<select id="no-type"><option value="stockist">New stockist</option><option value="hospital">Hospital account (through a stockist)</option><option value="store">Medical store / chemist chain</option></select></label>
+      <label class="fld" for="no-cfa">Served by C&amp;F<select id="no-cfa"></select></label>
+      <label class="fld" for="no-start">Starts<input type="month" id="no-start"></label>
+      <label class="fld" for="no-val">Purchases at full run-rate, ₹ a month<input type="number" id="no-val" min="0" step="10000"></label>
+      <label class="fld" for="no-name">Name (optional)<input type="text" id="no-name" placeholder="e.g. Gorakhpur 200-bed hospital"></label>
+    </div>
+    <p class="src" id="no-hint"></p>
+    <div class="ctl" style="margin:0"><button class="btn" type="submit">Simulate</button><button class="btn ghost" type="button" id="no-add" disabled>Add to the Planner</button></div>
+    <div id="no-out"></div>
+  </form>
+  <div id="no-list"></div>
+
+  <h2 style="margin-top:30px">Channel and field what-ifs</h2>
+  <p class="sub">What an e-pharmacy partnership or a dedicated medical representative could add, and what it does to stock and expiry. Every percentage here is your assumption: the extracts hold no online or field data. Added scenarios flow into the Planner.</p>
+  <div class="grid2">
+    <form id="ep" class="card">
+      <h3>Partner with an e-pharmacy</h3>
+      <p class="note warn">Online sale of medicines is still governed by the Drugs and Cosmetics Act and Rules; the e-pharmacy rules remain in draft (GSR 817(E), 2018). Trade terms go only to appointed stockists (CO-POL-014 §8.2–8.3), so the platform buys through, or is appointed as, a licensed stockist. Check with Regulatory Affairs.</p>
+      <div class="form">
+        <label class="fld" for="ep-cfa">Served from C&amp;F<select id="ep-cfa"></select></label>
+        <label class="fld" for="ep-share">Extra demand, % of national<input type="number" id="ep-share" min="0" step="0.5" value="3"></label>
+        <label class="fld" for="ep-can">Of which moves from stockists, %<input type="number" id="ep-can" min="0" max="100" step="5" value="40"></label>
+        <label class="fld" for="ep-start">Starts<input type="month" id="ep-start"></label>
+        <label class="fld" for="ep-ramp">Months to full volume<input type="number" id="ep-ramp" min="1" max="12" step="1" value="6"></label>
+      </div>
+      <div class="fld">Therapy areas sold online<div class="checks" id="ep-tas"></div></div>
+      <div class="ctl" style="margin:12px 0 0"><button class="btn" type="submit">Simulate</button><button class="btn ghost" type="button" id="ep-add" disabled>Add to the Planner</button></div>
+      <div id="ep-out"></div>
+    </form>
+    <form id="mr" class="card">
+      <h3>Add a medical representative</h3>
+      <p class="note warn">Promotion to doctors must follow UCPMP 2024 (referenced in CO-POL-014 §4.1). The tool estimates revenue at PTS, not margin.</p>
+      <div class="form">
+        <label class="fld" for="mr-cfa">Territory (C&amp;F)<select id="mr-cfa"></select></label>
+        <label class="fld" for="mr-up">Prescription uplift at full effect, %<input type="number" id="mr-up" min="0" step="1" value="8"></label>
+        <label class="fld" for="mr-ramp">Months to full effect<input type="number" id="mr-ramp" min="1" max="12" step="1" value="4"></label>
+        <label class="fld" for="mr-cost">Cost per month, ₹<input type="number" id="mr-cost" min="0" step="5000" value="60000"></label>
+        <label class="fld" for="mr-start">Starts<input type="month" id="mr-start"></label>
+      </div>
+      <div class="fld">Therapy areas promoted<div class="checks" id="mr-tas"></div></div>
+      <div class="ctl" style="margin:12px 0 0"><button class="btn" type="submit">Simulate</button><button class="btn ghost" type="button" id="mr-add" disabled>Add to the Planner</button></div>
+      <div id="mr-out"></div>
+    </form>
+  </div>
+
+</section>
+
+<section class="tab" id="monthly" role="tabpanel" aria-labelledby="t-monthly" hidden>
+  <h2>Monthly actions</h2>
+  <p class="sub">Six checks run in parallel in the graph, each a plain-Python rule with its owner and policy clause. Open a card for its rows and sources; download any list for the meeting.</p>
+  <p class="status" id="m-status" role="status"></p>
+  <div id="m-out" hidden><div id="m-banner" class="banner"></div><div class="mcards" id="m-cards"></div><p class="meta" id="m-meta"></p></div>
+</section>
+
+
+
+<footer>Fictional teaching case (FDE Academy). Every figure comes from the extracts in <code>data/</code> through tested Python in a LangGraph workflow; the model only reads text and explains.</footer>
+</div>
+<div class="busy" id="busy" hidden role="status"></div>
+<script src="/app.js"></script>
+</body>
+</html>

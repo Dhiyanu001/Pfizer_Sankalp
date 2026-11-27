@@ -1,0 +1,8 @@
+question,expected_cfa,expected_sku,expected_horizon,expected_scheme,expected_share_basis
+"What if we stop the December scheme for Lucknow amoxicillin?",CF-N02,PFL1002,6,stop,last_2_quarters
+"Kolkata, next 3 months, keep FY25 shares",CF-E01,ALL,3,keep,fy25
+"Stop quarter-end schemes across the network for 12 months",ALL,ALL,12,stop,last_2_quarters
+"Plan Hyderabad azithromycin for 9 months with 10% more demand",CF-S02,PFL1001,9,keep,last_2_quarters
+"Only offer the scheme to eligible stockists in Chennai",CF-S01,ALL,6,guard,last_2_quarters
+"Use the last 4 quarters to split B-complex for Gurugram",CF-N01,PFL1101,6,keep,last_4_quarters
+"What's the weather in Mumbai?",,,,,
