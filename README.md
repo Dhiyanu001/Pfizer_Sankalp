@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Project Sankalp – LangGraph pilot
 
 One LangGraph workflow with six branches behind a dashboard-style app. Every number comes from the data extracts through plain Python; the model only reads text and explains, and is checked.
@@ -88,3 +89,7 @@ checks/             check sets and runners
 data/               the extracts
 ```
 Data: fictional teaching case (FDE Academy).
+=======
+# Pfizer_Sankalp
+Pfizer LangGraph Pilot
+>>>>>>> origin/main
