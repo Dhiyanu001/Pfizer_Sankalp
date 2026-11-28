@@ -1,6 +1,5 @@
-"""Nodes for the claim, forward and scenario branches. Plain functions over a dict state; graph.py wires them."""
+"""Nodes for the forward and scenario branches. Plain functions over a dict state; graph.py wires them."""
 import json
-import time
 
 import pandas as pd
 
@@ -9,36 +8,6 @@ from agent import claim_rules as cr, data, forward as fw, monthly, planning, sce
 
 def _tr(state, node, **kw):
     return [{"node": node, "ms": 0, **kw}]
-
-
-# ======================= claim branch: submit a claim, instant verdict =======================
-def c_validate(state: dict) -> dict:
-    c, problems = cr.normalise_input(state.get("claim") or {})
-    return {"claim_norm": c, "problems": problems, "rules_used": cr.merge_rules(state.get("rules")), "trace": _tr(state, "c_validate")}
-
-
-def c_route(state: dict) -> str:
-    return "c_refuse" if state.get("problems") else "c_rules"
-
-
-def c_refuse(state: dict) -> dict:
-    return {"verdict": "Needs a person", "summary": " ".join(state["problems"]), "checks": [], "trace": _tr(state, "c_refuse")}
-
-
-def c_rules(state: dict) -> dict:
-    t0 = time.time(); r = cr.check_new([state["claim_norm"]], state["rules_used"])[0]
-    return {"result": r, "verdict": r["verdict"], "checks": r["checks"], "trace": _tr(state, "c_rules", ms=int((time.time() - t0) * 1000))}
-
-
-TEXT = {"Reject": "Do not credit: at least one policy rule with a number failed. Reply to the stockist with the reason.",
-        "Needs a person": "Do not credit yet: information is missing or a control asks for a person to look.",
-        "Pass": "Qualifies under the claims policy. Finance raises the credit note; a person approves it."}
-
-
-def c_decide(state: dict) -> dict:
-    r = state["result"]; bad = [x for x in r["checks"] if x["status"] in ("reject", "person")]
-    reply = " ".join(f"{x['detail']} ({x['clause']})" for x in bad) or "All checks passed."
-    return {"summary": TEXT[r["verdict"]], "draft_reply": reply, "trace": _tr(state, "c_decide")}
 
 
 # ======================= forward branch: outlook first, then five parallel nodes =======================

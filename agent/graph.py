@@ -1,11 +1,7 @@
-"""The LangGraph workflow: one graph, three branches. Logic lives in nodes.py and plan_nodes.py; this file only wires it.
+"""The LangGraph workflow for planning. Logic lives in plan_nodes.py and branch_nodes.py; this file only wires it.
+Claims run in their own graph, agent/claims_graph.py.
 
-START ─ route(mode) ─┬─ claim:   c_validate → ┬ c_rules → c_decide → END          (submit a claim: instant verdict under the claims policy)
-                     │                        └ c_refuse → END
-                     ├─ claims:  intake → extract(MODEL) → verify_extraction → route ─┬ check_claim ─┐
-                     │                                                               ├ claim_status ┼→ decide → END
-                     │                                                               └ not_a_claim ─┘
-                     ├─ plan:    plan_parse(MODEL if a question) → plan_validate → ┬ plan_run → plan_explain(MODEL, number-checked) → END
+START ─ route(mode) ─┬─ plan:    plan_parse(MODEL if a question) → plan_validate → ┬ plan_run → plan_explain(MODEL, number-checked) → END
                      │                                                             └ plan_refuse → END
                      ├─ monthly: monthly_start → [m_dispatch | m_hold | m_expiry | m_fefo | m_scheme | m_claims] (parallel) → m_assemble → END
                      ├─ forward: f_outlook → [f_radar | f_centres | f_revenue | f_suggest | f_health] (parallel) → f_assemble → END
@@ -14,25 +10,16 @@ START ─ route(mode) ─┬─ claim:   c_validate → ┬ c_rules → c_decide
 """
 import operator
 import time
-from typing import Annotated, Any, Optional, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from agent import branch_nodes as bn, nodes, plan_nodes as pn
-from agent.extract import model_extractor, plan_explainer, plan_parser
+from agent import branch_nodes as bn, plan_nodes as pn
+from agent.extract import plan_explainer, plan_parser
 
 
 class State(TypedDict, total=False):
     mode: str
-    # claims
-    email: dict
-    stockist: dict
-    fields: dict
-    extracted_by: str
-    lines: Optional[list]
-    status: Optional[list]
-    owner: str
-    draft_reply: Optional[str]
     # planner
     question: str
     form: dict
@@ -56,13 +43,8 @@ class State(TypedDict, total=False):
     fefo: dict
     scheme: dict
     claims: dict
-    # claim (submitted form)
-    claim: dict
     rules: dict
-    claim_norm: dict
-    rules_used: dict
     result: dict
-    checks: list
     # forward
     outlook: dict
     series: list
@@ -95,19 +77,11 @@ def _t(fn):
 
 
 def route_mode(state: dict) -> str:
-    return {"claim": "c_validate", "claims": "intake", "plan": "plan_parse", "monthly": "monthly_start", "forward": "f_outlook", "scenario": "s_start"}.get(state.get("mode"), "intake")
+    return {"plan": "plan_parse", "monthly": "monthly_start", "forward": "f_outlook", "scenario": "s_start"}[state.get("mode")]
 
 
-def build(extractor=model_extractor, parser=plan_parser, explainer=plan_explainer):
+def build(parser=plan_parser, explainer=plan_explainer):
     g = StateGraph(State)
-    # claims branch (slice 1)
-    g.add_node("intake", _t(nodes.intake))
-    g.add_node("extract", _t(lambda s: nodes.extract(s, extractor)))
-    g.add_node("verify_extraction", _t(nodes.verify_extraction))
-    g.add_node("check_claim", _t(nodes.check_claim))
-    g.add_node("claim_status", _t(nodes.claim_status))
-    g.add_node("not_a_claim", _t(nodes.not_a_claim))
-    g.add_node("decide", _t(nodes.decide))
     # planner branch
     g.add_node("plan_parse", _t(lambda s: pn.plan_parse(s, parser)))
     g.add_node("plan_validate", _t(pn.plan_validate))
@@ -120,8 +94,6 @@ def build(extractor=model_extractor, parser=plan_parser, explainer=plan_explaine
         g.add_node(name, (lambda f, n: lambda s: {**f(s), "trace": [{"node": n, "ms": 0}]})(fn, name))
     g.add_node("m_assemble", lambda s: {k: v for k, v in pn.m_assemble(s).items() if k != "trace"} | {"trace": [{"node": "m_assemble", "ms": 0}]})
 
-    # claim branch: a submitted claim, checked instantly under the claims policy (all code)
-    g.add_node("c_validate", bn.c_validate); g.add_node("c_rules", bn.c_rules); g.add_node("c_decide", bn.c_decide); g.add_node("c_refuse", bn.c_refuse)
     # forward branch: outlook first (the others need it), then five independent nodes in parallel
     g.add_node("f_outlook", bn.f_outlook)
     for name, fn in bn.FORWARD_PARALLEL.items():
@@ -132,9 +104,7 @@ def build(extractor=model_extractor, parser=plan_parser, explainer=plan_explaine
     for name in ("s_price", "s_outlet", "s_epharmacy", "s_medrep", "s_refuse", "s_explain"):
         g.add_node(name, getattr(bn, name))
 
-    g.add_conditional_edges(START, route_mode, {"c_validate": "c_validate", "intake": "intake", "plan_parse": "plan_parse", "monthly_start": "monthly_start", "f_outlook": "f_outlook", "s_start": "s_start"})
-    g.add_conditional_edges("c_validate", bn.c_route, {"c_rules": "c_rules", "c_refuse": "c_refuse"})
-    g.add_edge("c_rules", "c_decide"); g.add_edge("c_decide", END); g.add_edge("c_refuse", END)
+    g.add_conditional_edges(START, route_mode, {"plan_parse": "plan_parse", "monthly_start": "monthly_start", "f_outlook": "f_outlook", "s_start": "s_start"})
     for name in bn.FORWARD_PARALLEL:
         g.add_edge("f_outlook", name); g.add_edge(name, "f_assemble")
     g.add_edge("f_assemble", END)
@@ -142,11 +112,6 @@ def build(extractor=model_extractor, parser=plan_parser, explainer=plan_explaine
     for name in ("s_price", "s_outlet", "s_epharmacy", "s_medrep"):
         g.add_edge(name, "s_explain")
     g.add_edge("s_explain", END); g.add_edge("s_refuse", END)
-    g.add_edge("intake", "extract"); g.add_edge("extract", "verify_extraction")
-    g.add_conditional_edges("verify_extraction", nodes.route, {"check_claim": "check_claim", "claim_status": "claim_status", "not_a_claim": "not_a_claim"})
-    for n in ("check_claim", "claim_status", "not_a_claim"):
-        g.add_edge(n, "decide")
-    g.add_edge("decide", END)
     g.add_edge("plan_parse", "plan_validate")
     g.add_conditional_edges("plan_validate", pn.plan_route, {"plan_run": "plan_run", "plan_refuse": "plan_refuse"})
     g.add_edge("plan_run", "plan_explain"); g.add_edge("plan_explain", END); g.add_edge("plan_refuse", END)
@@ -164,7 +129,3 @@ def run(mode: str, **payload) -> dict[str, Any]:
     out = graph.invoke({"mode": mode, "trace": [], **payload})
     out["seconds"] = round(time.time() - t0, 2)
     return out
-
-
-def run_email(email: dict) -> dict:
-    return run("claims", email=email)

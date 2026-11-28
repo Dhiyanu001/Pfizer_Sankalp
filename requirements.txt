@@ -4,3 +4,7 @@ langchain-core==1.7.6
 langchain-openai==1.7.4
 python-dotenv==1.2.3
 pandas==2.3.3
+psycopg[binary]==3.2.13
+uvicorn
+pytest
+httpx

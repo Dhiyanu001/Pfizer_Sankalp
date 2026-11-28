@@ -1,54 +1,205 @@
-from datetime import date
+"""One test per claim check, on hand-made records. No data files, no key."""
 from agent import rules
 
-EXP = date(2026, 9, 30)
+CITE = {"file": "x.csv", "rows": [2], "snapshot": "2026-09-30"}
 
-def test_window_boundaries():
-    assert rules.check_window(date(2026, 7, 2), EXP, []).status == "pass"      # exactly 90 days before
-    assert rules.check_window(date(2026, 7, 1), EXP, []).status == "fail"      # 91 days before
-    assert rules.check_window(date(2026, 12, 29), EXP, []).status == "pass"    # 90 days after
-    assert rules.check_window(date(2026, 12, 30), EXP, []).status == "fail"    # 91 days after
 
-def test_parse_expiry_formats():
-    for t, ym in [("Sep 2026", (2026, 9)), ("Oct-26", (2026, 10)), ("09/2026", (2026, 9)), ("31-10-2026", (2026, 10)), ("30-06-2028", (2028, 6)), ("11/2026", (2026, 11))]:
-        assert rules.parse_expiry(t) == ym, t
-    assert rules.parse_expiry("soon") is None
+def rec(*rows, found=True):
+    return {"found": found and bool(rows), "rows": list(rows), "citation": CITE if rows else None}
 
-def test_stated_expiry_mismatch():
-    assert rules.check_stated_expiry("Mar 2027", EXP, []).status == "fail"
-    assert rules.check_stated_expiry("09/2026", EXP, []).status == "pass"
-    assert rules.check_stated_expiry(None, EXP, []).status == "pass"
-    assert rules.check_stated_expiry("next year", EXP, []).status == "person"
 
-def test_qty_limit_boundaries():
-    assert rules.check_qty(100, "strips", 100, 0, True, []).status == "pass"   # at the limit
-    assert rules.check_qty(101, "strips", 100, 0, True, []).status == "fail"   # one over
-    assert rules.check_qty(60, "strips", 100, 41, True, []).status == "fail"   # cumulative over
-    assert rules.check_qty(10, "strips", 0, 0, True, []).status == "fail"      # never supplied
-    assert rules.check_qty(10, "strips", 0, 0, False, []).status == "person"   # history incomplete
-    assert rules.check_qty(43, "boxes", 500, 0, True, []).status == "person"   # unit not packs
-    assert rules.check_qty(None, None, 500, 0, True, []).status == "person"
+def claim(**kw):
+    base = {"claim_no": "CLM-1", "claim_date": "2026-06-01", "stockist_code": "STK0001", "sku_code": "PFL1001",
+            "batch_no": "K2300101", "qty_claimed": 10, "claim_type": "Near expiry", "invoice_ref": "INV/1",
+            "claim_value_inr": 714.0, "expiry_date_as_claimed": "2026-07-31"}
+    return {**base, **kw}
 
-def test_duplicate():
-    assert rules.check_duplicate([]).status == "pass"
-    assert rules.check_duplicate([{"claim_no": "CLM-1", "date": "2026-01-01", "qty": 5, "status": "Credited", "source": "x"}]).status == "fail"
 
-def test_invoice():
-    inv = {"found": True, "invoice_no": "INV/A", "date": "2025-01-01", "stockist_code": "STK0001", "batches": ["B1"], "source": "s"}
-    assert rules.check_invoice(inv, "STK0001", "B1").status == "pass"
-    assert rules.check_invoice(inv, "STK0002", "B1").status == "fail"
-    assert rules.check_invoice(inv, "STK0001", "B2").status == "fail"
-    assert rules.check_invoice({"found": False, "invoice_no": "INV/X"}, "STK0001", "B1").status == "fail"
-    assert rules.check_invoice(None, "STK0001", "B1").status == "person"
+def records(**kw):
+    base = {
+        "batch": {**rec({"batch_no": "K2300101", "sku_code": "PFL1001", "mfg_date": "2024-08-01",
+                         "expiry_date": "2026-07-31"}),
+                  "sku": rec({"sku_code": "PFL1001", "pts_inr": "71.4"}), "corrected": None},
+        "supplies": rec({"invoiced_qty": "20", "free_qty": "0"}),
+        "prior_claims": rec(),
+        "invoice": rec({"invoice_date": "2026-05-28", "stockist_code": "STK0001", "batch_no": "K2300101"}),
+    }
+    return {**base, **kw}
 
-def test_batch_typo():
-    assert rules.fix_batch_typo("K23O0830") == "K2300830"
-    assert rules.fix_batch_typo("K2300830") is None
 
-def test_verdicts():
-    C = rules.Check
-    assert rules.line_verdict([C("a", "pass", "", "", []), C("b", "fail", "", "", [])]) == "Reject"
-    assert rules.line_verdict([C("a", "person", "", "", [])]) == "Needs a person"
-    assert rules.email_verdict(["Ready to log"], []) == "Ready to log"
-    assert rules.email_verdict(["Ready to log"], ["flag"]) == "Needs a person"
-    assert rules.email_verdict([], []) == "Needs a person"
+def test_duplicate_rejects_same_qty_claimed_before():
+    r = records(prior_claims=rec({"claim_no": "CLM-0", "claim_date": "2026-05-01", "qty_claimed": "10", "status": "Credited"}))
+    out = rules.chk_duplicate(claim(), r)
+    assert out["outcome"] == "fail" and out["on_fail"] == "reject"
+
+
+def test_duplicate_only_counts_earlier_claims():
+    r = records(prior_claims=rec({"claim_no": "CLM-2", "claim_date": "2026-07-01", "qty_claimed": "10", "status": "Credited"}))
+    assert rules.chk_duplicate(claim(), r)["outcome"] == "pass"
+
+
+def test_any_claim_type_over_90_days_after_expiry_is_rejected():
+    for kind in ("Near expiry", "Short supply"):
+        out = rules.chk_window(claim(claim_type=kind, claim_date="2026-11-15"), records())
+        assert out["outcome"] == "fail" and out["on_fail"] == "reject", kind
+
+
+def test_duplicate_ignores_rejected_claims():
+    r = records(prior_claims=rec({"claim_no": "CLM-0", "qty_claimed": "10", "status": "Rejected"}))
+    assert rules.chk_duplicate(claim(), r)["outcome"] == "pass"
+
+
+def test_window_rejects_expired_claim_over_90_days_late():
+    out = rules.chk_window(claim(claim_type="Expired", claim_date="2026-12-01"), records())
+    assert out["outcome"] == "fail" and out["on_fail"] == "reject"
+
+
+def test_window_sends_early_near_expiry_to_person():
+    out = rules.chk_window(claim(claim_date="2026-01-01"), records())
+    assert out["outcome"] == "fail" and out["on_fail"] == "to_person"
+
+
+def test_window_rejects_breakage_after_7_days():
+    out = rules.chk_window(claim(claim_type="Breakage in transit", claim_date="2026-06-10"), records())
+    assert out["outcome"] == "fail" and out["on_fail"] == "reject"
+
+
+def test_supplied_rejects_batch_never_billed():
+    assert rules.chk_supplied(claim(), records(supplies=rec()))["outcome"] == "fail"
+
+
+def test_quantity_counts_earlier_claims_and_free_packs():
+    r = records(supplies=rec({"invoiced_qty": "10", "free_qty": "2"}),
+                prior_claims=rec({"claim_no": "CLM-0", "qty_claimed": "5", "status": "Credited"}))
+    out = rules.chk_quantity(claim(), r)
+    assert out["outcome"] == "fail" and "excess 3" in out["detail"]
+
+
+def test_invoice_ref_missing_goes_to_person():
+    out = rules.chk_invoice_ref(claim(invoice_ref=None), records())
+    assert out["outcome"] == "fail" and out["on_fail"] == "to_person"
+
+
+def test_batch_made_before_oct_2023_is_unverifiable():
+    r = records()
+    r["batch"]["rows"][0]["mfg_date"] = "2023-06-01"
+    assert rules.chk_batch(claim(), r)["outcome"] == "flag"
+
+
+def test_value_must_equal_qty_times_pts():
+    assert rules.chk_value(claim(), records())["outcome"] == "pass"
+    assert rules.chk_value(claim(claim_value_inr=900), records())["outcome"] == "fail"
+
+
+def test_decide_reject_beats_person_and_clean_is_not_approval():
+    fail_reject = {"outcome": "fail", "on_fail": "reject"}
+    flag = {"outcome": "flag", "on_fail": "to_person"}
+    ok = {"outcome": "pass", "on_fail": "reject"}
+    assert rules.decide({"a": fail_reject, "b": flag}) == "reject"
+    assert rules.decide({"a": ok, "b": flag}) == "to_person"
+    assert rules.decide({"a": ok}) == "clean"
+
+
+# --- Input checks, CFA rule and recommendation (ADR 0012) ---------------------------------
+from datetime import date as _date  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+def _claim(**kw):
+    return {"claim_no": "X", "claim_date": "2026-07-29", "qty_claimed": 10, "claim_type": "Near expiry", **kw}
+
+
+@pytest.mark.parametrize("qty", [-38, 0, 0.5, "abc", None])
+def test_impossible_quantities_never_reach_the_rules(qty):
+    assert any("quantity" in p.lower() for p in rules.input_problems(_claim(qty_claimed=qty), _date(2026, 11, 20)))
+
+
+def test_future_date_and_unknown_type_are_input_problems():
+    problems = rules.input_problems(_claim(claim_date="2030-01-01", claim_type="Damaged"), _date(2026, 11, 20))
+    assert any("future" in p for p in problems) and any("Damaged" in p for p in problems)
+    assert rules.input_problems(_claim(), _date(2026, 11, 20)) == []
+
+
+def _supplies(*cfas):
+    return {"supplies": {"found": True, "rows": [{"cnf_code": c, "invoiced_qty": "100", "free_qty": "10"} for c in cfas],
+                         "citation": None}}
+
+
+def test_claim_lodged_at_another_cfa_goes_to_a_person():
+    r = rules.chk_cfa(_claim(cnf_code="CF-N01"), _supplies("CF-E01"))
+    assert r["outcome"] == "fail" and r["on_fail"] == "to_person" and "CF-E01" in r["detail"]
+    assert rules.chk_cfa(_claim(cnf_code="CF-E01"), _supplies("CF-E01"))["outcome"] == "pass"
+    assert rules.chk_cfa(_claim(), {"supplies": {"found": False, "rows": []}})["outcome"] == "skip"
+
+
+def _rec(route, bad, qty=150, earlier=()):
+    checks = {k: {"outcome": "pass"} for k in rules.CHECKS}
+    for k in bad:
+        checks[k] = {"outcome": "fail"}
+    records = {**_supplies("CF-E01"), "batch": {"sku": {"found": True, "rows": [{"pts_inr": "10.5"}]}},
+               "prior_claims": {"rows": [{"claim_no": f"E{i}", "qty_claimed": q, "status": "Credited"}
+                                         for i, q in enumerate(earlier)]}}
+    return rules.recommend(_claim(qty_claimed=qty), checks, records, route)
+
+
+def test_recommendation_in_packs_and_rupees():
+    assert _rec("clean", [], qty=100) == {"action": "approve", "qty": 100, "credit_inr": 1050.0, "reason_codes": []}
+    assert _rec("reject", ["chk_window"])["reason_codes"] == ["OUT_OF_WINDOW"]
+    # Over quantity (client, 26 Nov): recommend reject under 5.5, and say what is within the limit
+    part = _rec("to_person", ["chk_quantity"], qty=150, earlier=[30])  # 110 supplied, 30 claimed before
+    assert (part["action"], part["qty"], part["credit_inr"]) == ("reject", 0, 0.0)
+    assert (part["within_limit_qty"], part["within_limit_inr"]) == (80, 840.0) and "80 of 150 packs" in part["note"]
+    none_left = _rec("to_person", ["chk_quantity"], qty=50, earlier=[110])
+    assert none_left["action"] == "reject" and "Nothing left" in none_left["note"]
+    assert _rec("to_person", ["chk_quantity", "chk_invoice_ref"])["action"] == "reject"  # over quantity wins
+    review = _rec("to_person", ["chk_invoice_ref", "chk_value"])
+    assert review["action"] == "review" and review["credit_inr"] is None
+
+
+def test_early_near_expiry_recommends_reject_but_goes_to_a_person():
+    """Client, 26 Nov: a person decides, and the tool still recommends reject under 5.2."""
+    checks = {k: {"outcome": "pass"} for k in rules.CHECKS}
+    checks["chk_window"] = {"outcome": "fail", "on_fail": "to_person", "clause": "CO-POL-014 5.2"}
+    assert rules.decide(checks) == "to_person"
+    records = {**_supplies("CF-E01"), "batch": {"sku": {"found": True, "rows": [{"pts_inr": "10.5"}]}},
+               "prior_claims": {"rows": []}}
+    rec = rules.recommend(_claim(qty_claimed=10), checks, records, "to_person")
+    assert rec["action"] == "reject" and rec["reason_codes"] == ["OUT_OF_WINDOW"] and "CO-POL-014 5.2" in rec["note"]
+
+
+def _window(claim_type, claim_date, expiry="2026-06-30", prior=(), qty=10):
+    claim = _claim(claim_type=claim_type, claim_date=claim_date, qty_claimed=qty)
+    records = {"batch": {"found": True, "rows": [{"expiry_date": expiry}]},
+               "prior_claims": {"rows": [dict(r) for r in prior]}}
+    return rules.chk_window(claim, records)
+
+
+def test_claim_type_comes_from_the_dates_not_the_label():
+    """Client, 26 Nov: an 'Expired' label 200 days before expiry is an early near-expiry claim."""
+    r = _window("Expired", "2025-12-12")
+    assert (r["outcome"], r["on_fail"]) == ("fail", "to_person") and "dates make it Near expiry" in r["detail"]
+    r = _window("Near expiry", "2026-07-20")  # after expiry: expired, inside 90 days
+    assert r["outcome"] == "pass" and "dates make it Expired" in r["detail"]
+    assert "labelled" not in _window("Near expiry", "2026-06-30")["detail"]  # on the expiry date: near expiry
+
+
+def test_resubmission_is_judged_on_the_first_claims_date():
+    """Client, 26 Nov: link a resent claim to the first one and judge the window on its date."""
+    first = {"claim_no": "CLM-1", "claim_date": "2026-09-20", "qty_claimed": 10, "status": "Rejected"}
+    late = _window("Expired", "2026-10-05", prior=[first])  # 97 days after expiry, first claim at 82
+    assert late["outcome"] == "pass" and "resubmission of CLM-1" in late["detail"]
+    old_first = {**first, "claim_date": "2026-01-10"}  # resent after the window: still late by its own date
+    assert _window("Expired", "2026-10-05", prior=[old_first])["outcome"] == "fail"
+    other_qty = {**first, "qty_claimed": 7}  # a different quantity is not the same claim
+    assert _window("Expired", "2026-10-05", prior=[other_qty])["outcome"] == "fail"
+    too_early = {**first, "claim_date": "2025-12-01"}  # first lodged too early: lateness can't go back past it
+    r = _window("Near expiry", "2026-05-01", prior=[too_early])  # 60 days before expiry
+    assert r["outcome"] == "pass"  # early-ness is judged on the claim's own date
+
+
+def test_pre_erp_batch_is_escalated_not_rejected():
+    """Client, 26 Nov: say 'batch predates the data' and escalate; never reject."""
+    records = {"batch": {"found": True, "rows": [{"sku_code": "PFL1401", "expiry_date": "2025-09-30", "mfg_date": "2023-06-01"}]}}
+    r = rules.chk_batch(_claim(sku_code="PFL1401"), records)
+    assert (r["outcome"], r["on_fail"]) == ("flag", "to_person") and "batch predates the data" in r["detail"]

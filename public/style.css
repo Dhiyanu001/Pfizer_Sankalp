@@ -144,11 +144,6 @@ footer{color:var(--faint);font-size:13px;padding:20px 0 40px;border-top:1px soli
 .banner.red{border-color:var(--pink)}.banner.red b.v{color:var(--pink)}
 .banner.amber{border-color:var(--amber)}.banner.amber b.v{color:var(--amber)}
 .banner.green{border-color:var(--ok)}.banner.green b.v{color:var(--ok)}
-.chk{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;border-top:1px solid var(--rule);padding:9px 0}
-.ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#06182c}
-.ico.pass{background:var(--ok)}.ico.reject,.ico.fail{background:var(--pink)}.ico.person{background:var(--amber)}.ico.flag{background:var(--sky)}
-.chk .d{font-size:15px}.chk .c{font-size:12px;color:var(--faint)}
-.chip.pass{background:rgba(111,227,181,.15);color:var(--ok)}.chip.fail{background:rgba(255,92,138,.18);color:var(--pink)}.chip.person{background:rgba(255,200,87,.16);color:var(--amber)}
 .chip-btn{font:14px "Hanken Grotesk",sans-serif;background:var(--panel2);color:var(--ink);border:1px solid var(--rule);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px;text-align:left}
 .chip-btn:hover{border-color:var(--sky)}
 .status{color:var(--mute);min-height:22px;font-size:14px}
@@ -173,7 +168,6 @@ footer{color:var(--faint);font-size:13px;padding:20px 0 40px;border-top:1px soli
 .step b{display:block;margin-bottom:4px}
 .tag{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px}
 .tag.code{background:rgba(111,227,181,.15);color:var(--ok)}.tag.model{background:rgba(255,200,87,.16);color:var(--amber)}
-pre.box{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel2);border-radius:8px;padding:10px;font-size:13px}
 
 .subtabs{display:inline-flex;gap:4px;padding:4px;margin:0 0 18px;border:1px solid var(--rule);border-radius:999px;background:rgba(255,255,255,.03)}
 .subtabs button{border:0;background:transparent;color:var(--mute);font:inherit;font-size:14px;padding:7px 18px;border-radius:999px;cursor:pointer}

@@ -1,20 +1,13 @@
 """The real LangGraph wiring: each mode reaches its branch and only that branch. Skipped where langgraph is not installed."""
 import pytest
 pytest.importorskip("langgraph")
-from agent import data, graph as G
+from agent import graph as G
 
 
 @pytest.fixture(scope="module")
 def g():
     def no_model(*a, **k): raise ValueError("no key in tests")
-    return G.build(extractor=no_model, parser=no_model, explainer=None)
-
-
-def test_claims_branch(g):
-    e = next(x for x in data.emails() if x["email_id"] == "EML-017")
-    out = g.invoke({"mode": "claims", "email": e, "trace": []})
-    assert [t["node"] for t in out["trace"]] == ["intake", "extract", "verify_extraction", "check_claim", "decide"]
-    assert out["verdict"] == "Reject"
+    return G.build(parser=no_model, explainer=None)
 
 
 def test_plan_branch(g):
