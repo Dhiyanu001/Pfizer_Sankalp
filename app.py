@@ -2,6 +2,8 @@
 Local: uvicorn app:app --reload   →  http://127.0.0.1:8000
 
 Planning tabs (agent/graph.py): /api/plan, /api/monthly, /api/forward, /api/distributors, /api/scenario.
+Supply desk (P1, agent/supply_graph.py): /api/supply-desk (unfilled orders, allocation shares, proposed moves; no model).
+Weekly digest: /api/digest (read-only, one section per owner), /api/data-log, and the append-only action log /api/action, /api/actions.
 Claims desk (agent/claims_graph.py; ADR 0002, 0012, 0013): /api/claims, /api/emails, /api/claim/register,
 /api/claim/email, /api/stockists, /api/intake/*, /api/decision, /api/source, /api/watch.
 New claims and the audit log: Postgres when DATABASE_URL is set (agent/pg.py), else data/*.jsonl."""
@@ -14,6 +16,7 @@ from typing import Annotated, Literal
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, BeforeValidator, Field
 
@@ -21,6 +24,9 @@ from agent import claim_rules as cr, claims_graph, data, forward as fw, monthly 
 from agent.audit import decision_lock, decisions_on, find_recommendation, log_kept, record_decision, subject_of
 from agent.claim_nodes import _letter
 from agent.graph import run as _plan_run
+from agent import actionlog
+from agent.digest import build_digest, data_fixes
+from agent.supply_graph import run_supply
 from agent.watch import TAB_VIEWS
 
 app = FastAPI(title="Project Sankalp pilot")
@@ -154,6 +160,53 @@ def scenario(req: ScenarioReq):
     """Price rise, new outlet, e-pharmacy or medical rep (graph: scenario branch)."""
     out = run("scenario", scenario=req.scenario)
     return clean({k: out.get(k) for k in ("verdict", "summary", "result", "trace", "seconds")})
+
+
+# --- Supply desk (P1) ----------------------------------------------------------------
+@app.get("/api/supply-desk")
+def supply_desk():
+    """P1: unfilled orders, allocation shares vs what stockists order, and proposed moves of spare stock through the CDC.
+    Plain code, no model. Proposals only: Kavita Rao approves any move or change of shares."""
+    return JSONResponse(jsonable_encoder(run_supply()))
+
+
+# --- Weekly digest and action log ----------------------------------------------------
+@app.get("/api/digest")
+def digest_api():
+    """One short section per owner from the Supply desk and Monthly actions results. Read-only; nothing is stored or sent."""
+    return JSONResponse(jsonable_encoder(build_digest()))
+
+
+@app.get("/api/data-log")
+def data_log():
+    """What the loader fixes in the raw extracts, counted per file and kind of fix."""
+    return JSONResponse(jsonable_encoder(data_fixes()))
+
+
+class Step(BaseModel):
+    desk: str                           # claim | stock | schemes | supply
+    step: str                           # one of actionlog.STEPS[desk]
+    by: Text = Field(min_length=1, max_length=80)
+    ref: Text = Field("", max_length=200)   # what it is about: a batch, SKU, stockist, move or claim number
+    note: Text = Field("", max_length=1000)
+
+
+@app.post("/api/action")
+def record_action(body: Step):
+    """Record a step a person took. Append-only; the tool never takes the step itself. Stored in a plain file (on Vercel /tmp: lost on a cold start)."""
+    try:
+        e = actionlog.append(body.desk, body.step, body.by, body.ref, body.note)
+    except ValueError as err:
+        return JSONResponse({"error": str(err)}, status_code=422)
+    except OSError as err:
+        return JSONResponse({"error": f"action log not writable: {err.__class__.__name__}"}, status_code=503)
+    return {"recorded": True, "entry": e, "durable": actionlog.durable()}
+
+
+@app.get("/api/actions")
+def actions(limit: int = Query(100, ge=1, le=500), desk: str | None = None):
+    """The latest steps first, a check that the hash chain is unbroken, and the allowed steps per desk."""
+    return {"entries": actionlog.read(limit, desk), "chain": actionlog.verify(), "durable": actionlog.durable(), "steps": actionlog.STEPS}
 
 
 # --- Claims desk ---------------------------------------------------------------------

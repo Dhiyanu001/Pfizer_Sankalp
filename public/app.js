@@ -134,7 +134,7 @@ function show(id) {
   tabs.forEach(b => b.setAttribute('aria-selected', b.getAttribute('aria-controls') === id));
   document.querySelectorAll('section.tab').forEach(s => { s.hidden = s.id !== id; });
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
-  const r = {outlook: renderOutlook, planner: initPlanner, radar: renderRadar, growth: renderGrowth, fefo: renderFEFO, monthly: loadMonthly}[id];
+  const r = {outlook: renderOutlook, planner: initPlanner, supply: loadSupply, radar: renderRadar, growth: renderGrowth, fefo: renderFEFO, monthly: loadMonthly, digest: initDigest}[id];
   if (r && !S.loaded[id]) { S.loaded[id] = 1; Promise.resolve(r()).catch(e => { S.loaded[id] = 0; console.error(e); }); }
 }
 tabs.forEach(b => b.addEventListener('click', () => show(b.getAttribute('aria-controls'))));
@@ -359,6 +359,69 @@ async function loadMonthly() {
       <details><summary>Show ${s.rows.length} row${s.rows.length === 1 ? '' : 's'}</summary><div class="tblbox scroll" style="max-height:300px"><table><thead><tr>${cols.map(([h, , t]) => `<th class="${t === 1 || t === 2 ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.rows.slice(0, 200).map(r => `<tr>${cols.map(col => cell(r, col)).join('')}</tr>`).join('')}</tbody></table></div></details><div class="src">Source: ${esc(s.source)}</div></div>`; }).join('');
   $('m-cards').querySelectorAll('[data-dl]').forEach(b => b.addEventListener('click', () => { const rows = d[b.dataset.dl].rows; if (rows.length) download(`sankalp_${b.dataset.dl}_${d.for_month}.csv`, toCSV(rows, Object.keys(rows[0]).map(k => [k, k]))); }));
   $('m-meta').textContent = `As of ${d.as_of} · ${d.seconds}s · graph path: ${path(d)}`;
+}
+
+/* ---------------- supply desk (P1) ---------------- */
+/* ---------------- weekly digest and action log ---------------- */
+const DG = {steps: null, tabs: {supply: 'Supply desk', monthly: 'Monthly actions', claims: 'Claims desk', radar: 'Expiry radar', fefo: 'FEFO monitor'}};
+function dgFillSteps() { $('ac-step').innerHTML = ((DG.steps || {})[$('ac-desk').value] || []).map(x => `<option>${esc(x)}</option>`).join(''); }
+async function dgLoad(path, fn) {
+  $('dg-status').textContent = 'Working…';
+  try { fn(await api(path)); $('dg-status').textContent = ''; } catch (e) { $('dg-status').textContent = e.message; }
+}
+function dgRenderDigest(d) {
+  $('dg-out').innerHTML = `<p class="note">As of ${esc(d.as_of)}. ${esc(d.note)}</p>` + d.sections.map(s =>
+    `<div class="card block"><h2>${esc(s.owner)} <span class="meta">${esc(s.role)}</span></h2><ul>${s.items.map(i =>
+      `<li>${esc(i.text)} <a href="#${esc(i.tab)}" class="dglink" data-tab="${esc(i.tab)}">${esc(DG.tabs[i.tab] || i.tab)}</a></li>`).join('')}</ul></div>`).join('');
+  document.querySelectorAll('.dglink').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.tab); }));
+}
+function dgRenderFixes(d) {
+  const rows = d.rows.map(r => `<tr><td>${esc(r.file)}</td><td>${esc(r.field)}</td><td>${esc(r.fix)}</td><td class="n">${num(r.count)}</td></tr>`).join('');
+  $('dg-out').innerHTML = `<div class="card block"><h2>Data fixes, ${num(d.total)} cells</h2><p class="sub">${esc(d.note)}</p>
+    <div class="tblbox scroll"><table><thead><tr><th>File</th><th>Field</th><th>Fix</th><th class="n">Cells</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function dgRenderActions(d) {
+  DG.steps = d.steps; dgFillSteps();
+  const rows = d.entries.map(e => `<tr><td class="n">${e.seq}</td><td>${esc(e.at)}</td><td>${esc(e.desk)}</td><td>${esc(e.step)}</td><td>${esc(e.ref)}</td><td>${esc(e.by)}</td><td>${esc(e.note)}</td></tr>`).join('');
+  $('dg-out').innerHTML = `<div class="card block"><h2>Action log</h2><p class="sub">Chain check: ${d.chain.ok ? 'unbroken, ' + d.chain.entries + ' entries' : 'BROKEN at entry ' + d.chain.broken_at}. ${d.durable ? '' : 'Temporary storage: lost on a cold start until a hosted store is agreed.'}</p>
+    ${rows ? `<div class="tblbox scroll"><table><thead><tr><th class="n">#</th><th>When (UTC)</th><th>Desk</th><th>Step</th><th>About</th><th>By</th><th>Note</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p>No steps recorded yet.</p>'}</div>`;
+}
+const dgActions = () => dgLoad('/api/actions', dgRenderActions);
+async function initDigest() {
+  $('ac-desk').addEventListener('change', dgFillSteps);
+  $('dg-go').addEventListener('click', () => dgLoad('/api/digest', dgRenderDigest));
+  $('dg-log').addEventListener('click', () => dgLoad('/api/data-log', dgRenderFixes));
+  $('dg-acts').addEventListener('click', dgActions);
+  $('ac-go').addEventListener('click', async () => {
+    try {
+      const j = await api('/api/action', {desk: $('ac-desk').value, step: $('ac-step').value, by: $('ac-by').value, ref: $('ac-ref').value, note: $('ac-note').value});
+      $('ac-msg').textContent = `Recorded as step ${j.entry.seq}.${j.durable ? '' : ' Temporary storage on Vercel.'}`; dgActions();
+    } catch (e) { $('ac-msg').textContent = e.message; }
+  });
+  const a = await api('/api/actions?limit=1'); DG.steps = a.steps; dgFillSteps();
+  await dgLoad('/api/digest', dgRenderDigest);
+}
+async function loadSupply() {
+  $('su-status').textContent = 'Running the three checks in parallel…'; const t0 = performance.now(); let d;
+  try { d = await api('/api/supply-desk'); } catch (err) { $('su-status').textContent = 'Something went wrong: ' + err.message; S.loaded.supply = 0; return; }
+  $('su-status').textContent = ''; $('su-out').hidden = false;
+  const u = d.unfilled, s = d.shares, m = d.moves, ow = u.total - u.in_window;
+  $('su-banner').innerHTML = `<b class="v">${esc(inr(u.total))} ordered but not supplied</b>in the last four quarters. Re-allocation can only help with the ${esc(inr(ow))} outside the scheme windows; the rest is production and quarter-end scheme demand.`;
+  $('su-figs').innerHTML = figs([[inr(u.total), 'red', 'Unfilled, last 4 quarters', 'orders less supplied packs, at PTS'], [inr(u.conservative), 'amber', 'Counting repeat orders once', 'largest line per stockist, SKU, month'],
+    [inr(u.outside_window), '', 'Outside scheme windows', 'where re-allocation can help'], [inr(m.covered_value), 'green', 'Covered by spare stock', `${num(m.moves.length)} proposed moves via ${m.via}`]]);
+  $('su-usub').textContent = `Inside the scheme windows ${inr(u.in_window)}; outside ${inr(u.outside_window)}. Fill = (invoiced + free) ÷ ordered.`;
+  $('su-q').querySelector('tbody').innerHTML = Object.entries(u.by_quarter).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${v.fill == null ? '—' : pct(v.fill * 100)}</td><td class="n">${esc(inr(v.unfilled_value))}</td></tr>`).join('');
+  $('su-c').querySelector('tbody').innerHTML = Object.entries(u.by_cnf).map(([k, v]) => `<tr><td>${esc(k)} · ${esc(CITY[k] || '')}</td><td class="n">${esc(inr(v))}</td></tr>`).join('');
+  $('su-ssub').textContent = `${s.basis}. Review ${s.review}.`;
+  $('su-s').querySelector('tbody').innerHTML = Object.values(s.by_cnf).map(v => `<tr><td>${esc(v.cnf)} · ${esc(CITY[v.cnf] || '')}</td><td class="n">${pct(v.current * 100)}</td><td class="n">${pct(v.proposed * 100)}</td><td class="n" style="color:${v.gap > 0.005 ? 'var(--ok)' : v.gap < -0.005 ? 'var(--pink)' : 'inherit'}">${v.gap > 0 ? '+' : ''}${(v.gap * 100).toFixed(1)}</td></tr>`).join('');
+  $('su-mh').textContent = `Proposed moves of spare stock through ${m.via} (as of ${dlabel(m.as_of)})`;
+  $('su-msub').textContent = `${inr(m.covered_value)} of spare stock could cover part of ${inr(m.unmet_value)} a month of unmet need. ${m.note}`;
+  $('su-mcount').textContent = `${m.moves.length} moves`;
+  const src = (x) => `spare: snapshot rows ${x.evidence.spare_at.rows.join(', ')}; need: ${x.evidence.need_at.invoice_lines.map(l => l.invoice + ' (row ' + l.rows.join(',') + ')').join('; ')}`;
+  $('su-m').querySelector('tbody').innerHTML = m.moves.map(x => `<tr><td>${esc(x.sku)}</td><td>${esc(x.from_cnf)} · ${esc(CITY[x.from_cnf] || '')}</td><td>${esc(x.to_cnf)} · ${esc(CITY[x.to_cnf] || '')}</td><td class="n">${num(x.packs)}</td><td class="n">${esc(inr(x.value))}</td><td class="s">${esc(src(x))}</td></tr>`).join('');
+  $('su-dl').onclick = () => { if (m.moves.length) download(`sankalp_supply_moves_${m.as_of}.csv`, toCSV(m.moves.map(x => ({sku: x.sku, from_cnf: x.from_cnf, to_cnf: x.to_cnf, packs: x.packs, value_inr: Math.round(x.value), via: x.via, days: x.days, source: src(x)})), ['sku', 'from_cnf', 'to_cnf', 'packs', 'value_inr', 'via', 'days', 'source'].map(k => [k, k]))); };
+  $('su-notes').innerHTML = d.notes.map(esc).join('<br>');
+  $('su-meta').textContent = `As of ${d.as_of} · ${((performance.now() - t0) / 1000).toFixed(1)}s · graph path: plan → unfilled | shares | moves → assemble · no model used`;
 }
 
 /* ---------------- diagnosis ---------------- */

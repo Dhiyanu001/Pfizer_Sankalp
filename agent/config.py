@@ -38,3 +38,17 @@ BLOCK_DAYS = 60              # CO-POL-014 §7.2 / SC-AGR-CF-003 Sch.2 §2.3(4): 
 CN_TAT_DAYS = 30             # CO-POL-014 §5.6: credit note within 30 days
 FEFO_ALERT_PCT = 40          # Sankalp: network baseline 15–30%; above 40% of packs skipping an older batch = alert (SC-AGR-CF-003 §6.3)
 PLAN_LIMITS = {"horizon": (1, 12), "demand_change_pct": (-20, 30)}
+
+# ---- Supply desk (P1): unfilled orders, allocation shares, moves of spare stock (agent/supply.py) ----
+DAYS_PER_MONTH = 30.44
+CDC = "Bhiwandi"               # spare stock goes back to the central depot and is reallocated; never C&F to C&F
+SCHEME_WINDOW_FROM_DAY = 22    # CO-POL-014 §4.2 / Annex B: scheme circulars run from the 22nd of the quarter's last month to its last day
+SCHEME_MONTHS = (3, 6, 9, 12)
+SPARE_BUFFER_MONTHS = 2.0      # Kavita Rao (20 Nov): 2 months of cover stays at the C&F; above that is spare
+ALLOC_LOOKBACK_MONTHS = 6      # Kavita / Vaishali (20 Nov): new shares on ordered packs incl. free, repeats once, last six months
+ALLOC_SPIKE_CAP = 1.5          # assumption, to confirm with Vaishali: a month is capped at 1.5 x the six-month median
+ALLOC_REVIEW = "quarterly"     # Kavita (20 Nov)
+BASE_SHARE_FY = "FY25"         # Vaishali (20 Nov): the shares in use are the FY25 ones, unchanged
+TRANSFER_DAYS = "10-14"        # Kavita: approval is same day; the move takes 10-14 days
+OUTWARD_MONTHS = 6             # outward = median of the last six calendar months of paid invoiced packs per C&F and SKU
+                               # (the snapshot's avg_monthly_outward_packs runs at ~0.35 of that, so it is only a fallback)

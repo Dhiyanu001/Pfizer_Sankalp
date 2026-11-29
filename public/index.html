@@ -20,11 +20,13 @@
 <nav class="tabs" role="tablist" aria-label="Views">
   <button role="tab" id="t-outlook" aria-controls="outlook" aria-selected="true">Outlook</button>
   <button role="tab" id="t-claims" aria-controls="claims" aria-selected="false">Claims desk</button>
+  <button role="tab" id="t-supply" aria-controls="supply" aria-selected="false">Supply desk</button>
   <button role="tab" id="t-planner" aria-controls="planner" aria-selected="false">Planner</button>
   <button role="tab" id="t-radar" aria-controls="radar" aria-selected="false">Expiry radar</button>
   <button role="tab" id="t-growth" aria-controls="growth" aria-selected="false">Revenue &amp; growth</button>
   <button role="tab" id="t-fefo" aria-controls="fefo" aria-selected="false">FEFO monitor</button>
   <button role="tab" id="t-monthly" aria-controls="monthly" aria-selected="false">Monthly actions</button>
+  <button role="tab" id="t-digest" aria-controls="digest" aria-selected="false">Weekly digest</button>
 </nav>
 <section class="tab" id="outlook" role="tabpanel" aria-labelledby="t-outlook">
   <div class="subtabs" role="tablist" aria-label="Outlook views"><button type="button" role="tab" id="ot-ahead" aria-controls="o-ahead" aria-selected="true">The year ahead</button><button type="button" role="tab" id="ot-diag" aria-controls="o-diag" aria-selected="false">Diagnosis</button></div>
@@ -68,6 +70,42 @@
 
 <section class="tab" id="claims" role="tabpanel" aria-labelledby="t-claims" hidden>
   <div id="claims-desk-root"></div>
+</section>
+
+<section class="tab" id="supply" role="tabpanel" aria-labelledby="t-supply" hidden>
+  <h2>Supply desk</h2>
+  <p class="sub">For Kavita Rao (Supply Chain), Vaishali (allocation shares) and Arjun Sethi (Sales). Three checks run in parallel in the graph, each plain Python on the order and stock extracts: how much was ordered but not supplied, whether the FY25 allocation shares still match what each C&amp;F's stockists order, and which spare stock could cover unmet need through the CDC. Everything here is a proposal: a person approves any move or any change of shares.</p>
+  <p class="status" id="su-status" role="status"></p>
+  <div id="su-out" hidden>
+    <div id="su-banner" class="banner"></div>
+    <div class="figs" id="su-figs"></div>
+    <div class="card block"><h2>Unfilled orders, last four quarters</h2><p class="sub" id="su-usub"></p>
+      <div class="tblbox scroll"><table id="su-q"><thead><tr><th>Quarter</th><th class="n">Fill rate</th><th class="n">Unfilled (₹)</th></tr></thead><tbody></tbody></table></div>
+      <div class="tblbox scroll" style="margin-top:12px"><table id="su-c"><thead><tr><th>C&amp;F</th><th class="n">Unfilled (₹)</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="card block"><h2>Allocation shares: FY25 share in use vs what stockists order</h2><p class="sub" id="su-ssub"></p>
+      <div class="tblbox scroll"><table id="su-s"><thead><tr><th>C&amp;F</th><th class="n">Current share</th><th class="n">Proposed share</th><th class="n">Gap (points)</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="card block"><h2 id="su-mh">Proposed moves of spare stock</h2><p class="sub" id="su-msub"></p>
+      <div class="count"><span id="su-mcount"></span><button class="btn ghost" id="su-dl" type="button">Download moves (CSV)</button></div>
+      <div class="tblbox scroll"><table id="su-m"><thead><tr><th>SKU</th><th>From</th><th>To</th><th class="n">Packs</th><th class="n">Value</th><th>Source rows</th></tr></thead><tbody></tbody></table></div></div>
+    <p class="src" id="su-notes"></p><p class="meta" id="su-meta"></p>
+  </div>
+</section>
+<section class="tab" id="digest" role="tabpanel" aria-labelledby="t-digest" hidden>
+  <h2>Weekly digest</h2>
+  <p class="sub">One short section per owner, put together by code from the Supply desk and Monthly actions results; each line links to the tab behind it. Reading it stores and sends nothing. The step form below records what a person did, in an append-only, hash-chained log file (on Vercel this is temporary storage in /tmp: lost on a cold start).</p>
+  <div class="ctl block"><button class="btn" id="dg-go" type="button">Show the weekly digest</button> <button class="btn ghost" id="dg-log" type="button">Show data fixes</button> <button class="btn ghost" id="dg-acts" type="button">Show action log</button></div>
+  <p class="status" id="dg-status" role="status"></p>
+  <div id="dg-out"></div>
+  <div class="card block"><h2>Record a step</h2><p class="sub">The tool never takes the step itself; this only writes down that a person did.</p>
+    <div class="ctl">
+      <label>Desk<select id="ac-desk"><option>claim</option><option>stock</option><option>schemes</option><option>supply</option></select></label>
+      <label>Step<select id="ac-step"></select></label>
+      <label>By<input type="text" id="ac-by" maxlength="80" autocomplete="off"></label>
+      <label>About (batch, SKU, move, claim no.)<input type="text" id="ac-ref" maxlength="200" autocomplete="off"></label>
+    </div>
+    <label class="fld" style="margin-top:8px">Note<input type="text" id="ac-note" maxlength="1000" autocomplete="off"></label>
+    <div class="count"><button class="btn" id="ac-go" type="button">Record step</button> <span id="ac-msg" role="status"></span></div>
+  </div>
 </section>
 
 <section class="tab" id="planner" role="tabpanel" aria-labelledby="t-planner" hidden>
