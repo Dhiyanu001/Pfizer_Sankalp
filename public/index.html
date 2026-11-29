@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/claims/claims-desk.css">
 </head>
 <body>
 <div class="wrap">
@@ -18,7 +19,7 @@
 </header>
 <nav class="tabs" role="tablist" aria-label="Views">
   <button role="tab" id="t-outlook" aria-controls="outlook" aria-selected="true">Outlook</button>
-  <button role="tab" id="t-claim" aria-controls="claim" aria-selected="false">Claim check</button>
+  <button role="tab" id="t-claims" aria-controls="claims" aria-selected="false">Claims desk</button>
   <button role="tab" id="t-planner" aria-controls="planner" aria-selected="false">Planner</button>
   <button role="tab" id="t-radar" aria-controls="radar" aria-selected="false">Expiry radar</button>
   <button role="tab" id="t-growth" aria-controls="growth" aria-selected="false">Revenue &amp; growth</button>
@@ -65,57 +66,8 @@
 </div>
 </section>
 
-<section class="tab" id="claim" role="tabpanel" aria-labelledby="t-claim" hidden>
-  <h2>Submit a claim: does it qualify?</h2>
-  <p class="sub">For the Commercial Finance claims desk. Enter the claim as the stockist filed it and get an instant verdict under the claims policy (CO-POL-014 §5), checked against the batch master, Pfizer's invoices to that stockist and every claim already in the register. The rules come from CO-POL-014; each check shows its clause. A person approves every credit note.</p>
-  <form id="nc" class="card">
-    <div class="form">
-      <label class="fld" for="nc-date">Claim date<input type="date" id="nc-date" required></label>
-      <label class="fld" for="nc-stk">Stockist code<input type="text" id="nc-stk" list="dl-stk" placeholder="STK0025" required autocomplete="off"></label>
-      <label class="fld" for="nc-batch">Batch number<input type="text" id="nc-batch" placeholder="F2440122" required autocomplete="off"></label>
-      <label class="fld" for="nc-type">Claim type<select id="nc-type"><option>Near expiry</option><option>Expired</option><option>Breakage in transit</option><option>Short supply</option></select></label>
-      <label class="fld" for="nc-qty">Quantity (packs)<input type="number" id="nc-qty" min="1" step="1" required></label>
-      <label class="fld" for="nc-inv">Original invoice no.<input type="text" id="nc-inv" placeholder="blank if none" autocomplete="off"></label>
-      <label class="fld" for="nc-exp">Expiry as claimed (optional)<input type="date" id="nc-exp"></label>
-    </div>
-    <datalist id="dl-stk"></datalist>
-    <div class="ctl" style="margin:0"><button class="btn" type="submit" id="nc-go">Check claim</button>
-      <button class="chip-btn" type="button" data-ex="dup">Example: a resubmitted claim</button>
-      <button class="chip-btn" type="button" data-ex="ok">Example: a clean claim</button>
-      <button class="chip-btn" type="button" data-ex="late">Example: filed too late</button></div>
-    <p class="status" id="nc-status" role="status"></p>
-    <div id="nc-out"></div>
-  </form>
-
-  <h2 style="margin-top:28px">Check an email from the claims mailbox</h2>
-  <p class="sub">A model reads the email into fields; the same policy rules decide. Instructions written inside an email are ignored.</p>
-  <form id="em" class="card">
-    <div class="ctl"><label for="em-pick" style="flex:1">Mailbox email (1–16 Oct 2026)<select id="em-pick"><option value="">Loading…</option></select></label><button class="btn" type="submit" id="em-go">Check email</button></div>
-    <details id="em-paste"><summary>Or paste an email</summary>
-      <div class="form"><label class="fld" for="em-stk">Stockist code<input id="em-stk" placeholder="STK0117"></label><label class="fld" for="em-date">Received<input id="em-date" type="date"></label></div>
-      <label class="fld" for="em-body">Email text<textarea id="em-body" rows="4"></textarea></label>
-    </details>
-    <p class="status" id="em-status" role="status"></p>
-    <div id="em-out"></div>
-  </form>
-
-  <h2 style="margin-top:28px">Check a batch of claims</h2>
-  <p class="sub">Upload or paste rows in the claims-register CSV layout (claim_no, claim_date, stockist_code, sku_code, batch_no, expiry_date_as_claimed, qty_claimed, claim_value_inr, claim_type, original_invoice_ref). Checked against the register and each other; nothing is saved.</p>
-  <div class="ctl"><input type="file" id="bc-file" accept=".csv,text/csv" aria-label="Claims CSV file"><button class="btn ghost" id="bc-go" type="button">Check pasted rows</button></div>
-  <textarea id="bc-txt" rows="3" aria-label="Paste claims CSV" placeholder="claim_no,claim_date,stockist_code,sku_code,batch_no,expiry_date_as_claimed,qty_claimed,claim_value_inr,claim_type,original_invoice_ref"></textarea>
-  <div id="bc-out"></div>
-
-  <h2 style="margin-top:28px">The register under the claims policy</h2>
-  <p class="sub">Every claim in the register re-checked in date order: what would have been stopped before a credit note.</p>
-  <div class="figs" id="r-figs"></div>
-  <div class="ctl">
-    <label for="r-ver">Verdict<select id="r-ver"><option value="">All</option><option selected>Reject</option><option>Needs a person</option><option>Pass</option></select></label>
-    <label for="r-st">Register status<select id="r-st"><option value="">All</option><option>Credited</option><option>Pending</option><option>Rejected</option></select></label>
-    <label for="r-rule">Rule<select id="r-rule"><option value="">Any</option></select></label>
-    <label for="r-q">Claim, stockist or batch<input type="search" id="r-q" placeholder="e.g. STK0025"></label>
-  </div>
-  <div class="count"><span id="r-count"></span><button class="btn ghost" id="r-dl" type="button">Download (CSV)</button></div>
-  <div class="tblbox scroll"><table id="r-tbl"><thead><tr><th>Claim</th><th>Date</th><th>Stockist</th><th>Batch</th><th>Type</th><th class="n">Qty</th><th class="n">Value ₹</th><th>Status</th><th>Verdict</th><th>Why</th><th>Source</th></tr></thead><tbody></tbody></table></div>
+<section class="tab" id="claims" role="tabpanel" aria-labelledby="t-claims" hidden>
+  <div id="claims-desk-root"></div>
 </section>
 
 <section class="tab" id="planner" role="tabpanel" aria-labelledby="t-planner" hidden>
@@ -304,5 +256,6 @@
 </div>
 <div class="busy" id="busy" hidden role="status"></div>
 <script src="/app.js"></script>
+<script type="module" src="/claims/claims-desk.js"></script>
 </body>
 </html>

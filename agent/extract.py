@@ -1,19 +1,7 @@
-"""The model call: read one email into EmailFields with structured output."""
+"""The planner's model calls: question -> PlanParams, and FACTS -> plain sentences."""
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from agent.llm import get_llm
-from agent.prompts import EXTRACT
-from agent.schemas import EmailFields
-
-
-def model_extractor(email: dict):
-    llm = get_llm().with_structured_output(EmailFields, method="function_calling", include_raw=True)
-    msg = f"Subject: {email.get('subject','')}\nFrom: {email.get('from_name','')}\n\n<email>\n{email['body']}\n</email>"
-    out = llm.invoke([SystemMessage(EXTRACT), HumanMessage(msg)])
-    if out.get("parsing_error") or out.get("parsed") is None:
-        raise ValueError(f"Model output did not match the form: {out.get('parsing_error')}")
-    usage = getattr(out["raw"], "usage_metadata", None) or {}
-    return out["parsed"], {"calls": 1, "tokens": usage.get("total_tokens", 0)}
 
 
 def plan_parser(question: str):

@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Claims desk: local stores (Postgres when deployed) and the frontend build tools
+data/*.jsonl
+data/*.lock
+frontend/node_modules/

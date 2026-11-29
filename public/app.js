@@ -134,7 +134,7 @@ function show(id) {
   tabs.forEach(b => b.setAttribute('aria-selected', b.getAttribute('aria-controls') === id));
   document.querySelectorAll('section.tab').forEach(s => { s.hidden = s.id !== id; });
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
-  const r = {outlook: renderOutlook, claim: initClaim, planner: initPlanner, radar: renderRadar, growth: renderGrowth, fefo: renderFEFO, monthly: loadMonthly}[id];
+  const r = {outlook: renderOutlook, planner: initPlanner, radar: renderRadar, growth: renderGrowth, fefo: renderFEFO, monthly: loadMonthly}[id];
   if (r && !S.loaded[id]) { S.loaded[id] = 1; Promise.resolve(r()).catch(e => { S.loaded[id] = 0; console.error(e); }); }
 }
 tabs.forEach(b => b.addEventListener('click', () => show(b.getAttribute('aria-controls'))));
@@ -181,70 +181,6 @@ function renderOutlook() {
     series: [{name: 'Actual', color: '#fff', pts: hist}, {name: "Forecast at today's PTS", color: 'var(--sky)', w: 2.5, pts: [hist[hist.length - 1], ...pr.map(m => [m.month, m.base])]}, {name: 'With price scenario', color: 'var(--ok)', dash: 1, w: 2.5, pts: pr.map(m => [m.month, m.scen])}]});
   $('o-sug').innerHTML = F.suggestions.slice(0, 4).map(sugCard).join('');
 }
-
-/* ---------------- claim check ---------------- */
-function checksHtml(checks) {
-  return checks.map(k => `<div class="chk"><span class="ico ${esc(k.status)}">${k.status === 'pass' ? '✓' : k.status === 'reject' ? '✕' : k.status === 'flag' ? 'i' : '?'}</span><div><div class="d"><b>${esc(k.rule.replace(/_/g, ' '))}</b> – ${esc(k.detail)}</div><div class="c">${esc(k.clause)}${(k.evidence || []).length ? ' · ' + k.evidence.slice(0, 3).map(esc).join(', ') : ''}</div></div></div>`).join('');
-}
-const vcls = (v) => v === 'Reject' ? 'red' : /person/.test(v) ? 'amber' : /Pass|Ready/.test(v) ? 'green' : '';
-function initClaim() {
-  $('dl-stk').innerHTML = S.meta.stockists.map(s => `<option value="${esc(s.code)}">${esc(s.name)}, ${esc(s.city)}</option>`).join('');
-  if (!$('nc-date').value) $('nc-date').value = S.meta.data_end;
-  api('/api/emails').then(list => { $('em-pick').innerHTML = '<option value="">— choose an email —</option>' + list.map(e => `<option value="${esc(e.email_id)}">${esc(e.email_id)} · ${esc(e.received_date)} · ${esc(e.from_name)} – ${esc(e.subject)}</option>`).join(''); });
-  loadRegister();
-  if (window.SANKALP_START_CLAIM) { fillExample(window.SANKALP_START_CLAIM); $('nc').requestSubmit(); }
-}
-const EX = {dup: ['2026-10-15', 'STK0025', 'F2440122', 'Near expiry', 272, '', ''], ok: ['2026-10-16', 'STK0117', 'L2400579', 'Near expiry', 38, 'INV/S01/2507/044588', ''], late: ['2026-10-16', 'STK0074', 'E2400458', 'Expired', 66, 'INV/E01/2411/020064', '']};
-function fillExample(k) { const e = EX[k]; ['nc-date', 'nc-stk', 'nc-batch', 'nc-type', 'nc-qty', 'nc-inv', 'nc-exp'].forEach((id, i) => { $(id).value = e[i]; }); }
-document.querySelectorAll('[data-ex]').forEach(b => b.addEventListener('click', () => { fillExample(b.dataset.ex); $('nc').requestSubmit(); }));
-$('nc').addEventListener('submit', async (e) => {
-  e.preventDefault(); $('nc-go').disabled = true; $('nc-status').textContent = 'Checking against the policy, the batch master, sales and the register…';
-  const claim = {claim_date: $('nc-date').value, stockist_code: $('nc-stk').value, batch_no: $('nc-batch').value, claim_type: $('nc-type').value, qty_claimed: $('nc-qty').value, original_invoice_ref: $('nc-inv').value, expiry_date_as_claimed: $('nc-exp').value || null};
-  try {
-    const d = await api('/api/claim', {claim, rules: rulesPayload()}); const r = d.result || {}; const c = d.claim_norm || {};
-    $('nc-out').innerHTML = `<div class="banner ${vcls(d.verdict)}"><b class="v">${esc(d.verdict === 'Pass' ? 'Qualifies' : d.verdict)}</b>${esc(d.summary)}</div>` +
-      (d.verdict !== 'Needs a person' || r.checks ? `<div class="figs">${figs([[r.value != null ? inr(r.value) : '—', 'sk', 'Claim value at PTS', r.product || ''], [num(r.supplied), '', 'Packs of this batch supplied to the stockist', 'Pfizer invoices incl. free'], [num(r.prior_qty), r.prior_qty ? 'am' : 'ok', 'Already claimed on this batch', 'earlier claims, not rejected'], [r.batch_expiry ? dlabel(r.batch_expiry) : '—', '', 'Batch expiry (master)', c.batch || '']])}</div>` : '') +
-      `<div class="card">${checksHtml(d.checks || [])}${d.draft_reply ? `<p class="note" style="margin-top:10px"><b>Note for the desk:</b> ${esc(d.draft_reply)}</p>` : ''}<p class="meta">${d.seconds}s · graph path: ${esc(path(d))}</p></div>`;
-    $('nc-status').textContent = '';
-  } catch (err) { $('nc-status').textContent = 'Something went wrong: ' + err.message; } finally { $('nc-go').disabled = false; }
-});
-$('em').addEventListener('submit', async (e) => {
-  e.preventDefault(); const body = $('em-body').value.trim(); const pasted = $('em-paste').open && body;
-  const payload = pasted ? {email: {body, stockist_code: $('em-stk').value.trim(), received_date: $('em-date').value || null}} : {email_id: $('em-pick').value};
-  if (!pasted && !payload.email_id) { $('em-status').textContent = 'Choose an email or paste one.'; return; }
-  $('em-go').disabled = true; $('em-status').textContent = 'Reading the email and running the checks…';
-  try {
-    const d = await api('/api/check', payload); const lines = d.lines || [];
-    $('em-out').innerHTML = `<div class="banner ${vcls(d.verdict)}"><b class="v">${esc(d.verdict)}</b>Next: ${esc(d.owner || '')}</div>${(d.flags || []).length ? `<ul class="flags">${d.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}` +
-      (lines.length ? lines.map(l => `<div class="card block"><h3>${esc(l.as_written.product_text)} · batch ${esc(l.as_written.batch_no || 'none')} <span class="chip ${l.verdict === 'Reject' ? 'fail' : /person/.test(l.verdict) ? 'person' : 'pass'}">${esc(l.verdict)}</span></h3><p class="lbl">As written: ${esc(l.as_written.qty ?? '—')} ${esc(l.as_written.unit || '')}, expiry ${esc(l.as_written.expiry_text || '—')}, invoice ${esc(l.as_written.invoice_no || '—')}</p>${checksHtml(l.checks.map(c => ({...c, status: c.status === 'fail' ? 'reject' : c.status})))}</div>`).join('')
-        : d.status ? d.status.map(s => `<p class="note">${esc(s.claim_no)}: ${s.found ? esc(s.status) + ' · ' + esc(s.source) : 'not in the claims register'}</p>`).join('') : '') +
-      `<p class="note"><b>Note for the desk:</b> ${esc(d.draft_reply || 'Route to the team named above.')}</p><details><summary>Email as received</summary><pre class="box">${esc(d.email.body)}\n\nSource: ${esc(d.email.source)}</pre></details><p class="meta">Fields read by: ${esc(d.extracted_by)} · model calls ${d.usage?.calls ?? 0} · ${d.seconds}s · graph path: ${esc(path(d))}</p>`;
-    $('em-status').textContent = '';
-  } catch (err) { $('em-status').textContent = 'Something went wrong: ' + err.message; } finally { $('em-go').disabled = false; }
-});
-async function batchCheck(text, name) {
-  $('bc-out').innerHTML = '<p class="status">Checking…</p>';
-  try {
-    const d = await api('/api/claims/batch', {csv: text, rules: rulesPayload()}); const res = d.results; const cnt = (v) => res.filter(r => r.verdict === v).length;
-    $('bc-out').innerHTML = `<div class="count"><span>${res.length} checked${d.skipped_existing ? ` · ${d.skipped_existing} already in the register, skipped` : ''} · <span class="chip rej">Reject ${cnt('Reject')}</span> <span class="chip np">Needs a person ${cnt('Needs a person')}</span> <span class="chip ok">Pass ${cnt('Pass')}</span></span><button class="btn ghost" id="bc-dl" type="button">Download results (CSV)</button></div>
-      <div class="tblbox scroll" style="max-height:360px"><table><thead><tr><th>Claim</th><th>Date</th><th>Stockist</th><th>Batch</th><th class="n">Qty</th><th>Verdict</th><th>Why</th><th>Source</th></tr></thead><tbody>${res.map(r => `<tr><td>${esc(r.claim_no)}</td><td>${esc(r.date || '—')}</td><td>${esc(r.stk)}</td><td>${esc(r.batch)}</td><td class="n">${num(r.qty)}</td><td><span class="chip ${chip(r.verdict)}">${esc(r.verdict)}</span></td><td class="f">${esc(r.checks.filter(x => x.status !== 'pass').map(x => x.detail).join(' · ') || 'All checks pass')}</td><td class="s">${esc(r.src)}</td></tr>`).join('')}</tbody></table></div>`;
-    $('bc-dl').onclick = () => download('sankalp_claims_checked.csv', toCSV(res, [['claim_no', 'claim_no'], ['claim_date', 'date'], ['stockist_code', 'stk'], ['batch_no', 'batch'], ['qty', 'qty'], ['verdict', 'verdict'], ['reasons', r => r.checks.filter(x => x.status !== 'pass').map(x => `${x.detail} [${x.clause}]`).join(' | ')], ['source', 'src']]));
-  } catch (err) { $('bc-out').innerHTML = `<p class="note warn">${esc(name)}: ${esc(err.message)}</p>`; }
-}
-$('bc-file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) batchCheck(await f.text(), f.name); e.target.value = ''; });
-$('bc-go').addEventListener('click', () => { const t = $('bc-txt').value.trim(); if (t) batchCheck(t, 'Pasted rows'); });
-let regLast = null;
-async function loadRegister() {
-  try {
-    const d = await api('/api/register', {rules: rulesPayload(), verdict: $('r-ver').value, status: $('r-st').value, rule: $('r-rule').value, q: $('r-q').value, limit: 300}); regLast = d;
-    const sm = d.summary; $('r-figs').innerHTML = figs(['Reject', 'Needs a person', 'Pass'].map((v, i) => [num(sm[v].n), ['bad', 'am', 'ok'][i], v, `${num(sm[v].credited_n)} already credited · ${inr(sm[v].credited_value)}`]));
-    const keep = $('r-rule').value; $('r-rule').innerHTML = '<option value="">Any</option>' + d.rules_seen.map(r => `<option value="${esc(r)}">${esc(r.replace(/_/g, ' '))}</option>`).join(''); $('r-rule').value = keep;
-    $('r-count').textContent = `${num(d.count)} claims · ${inr(d.value)}${d.count > 300 ? ' · largest 300 shown' : ''}`;
-    $('r-tbl').querySelector('tbody').innerHTML = d.rows.map(c => `<tr><td>${esc(c.claim_no)}</td><td>${esc(c.date)}</td><td>${esc(c.stk)}</td><td>${esc(c.batch)} <span class="lbl">${esc(c.sku)}</span></td><td>${esc(c.type)}</td><td class="n">${num(c.qty)}</td><td class="n">${c.value == null ? 'blank' : num(c.value)}</td><td>${esc(c.status)}</td><td><span class="chip ${chip(c.verdict)}">${esc(c.verdict)}</span></td><td class="f">${esc(c.checks.filter(x => x.status === 'reject' || x.status === 'person').map(x => x.detail).join(' · ') || '—')}</td><td class="s">${esc(c.src)}</td></tr>`).join('');
-  } catch (err) { $('r-count').textContent = 'Register did not load: ' + err.message; }
-}
-['r-ver', 'r-st', 'r-rule'].forEach(id => $(id).addEventListener('change', loadRegister)); let rq; $('r-q').addEventListener('input', () => { clearTimeout(rq); rq = setTimeout(loadRegister, 350); });
-$('r-dl').addEventListener('click', () => { if (regLast) download('sankalp_register_checked.csv', toCSV(regLast.rows, [['claim_no', 'claim_no'], ['claim_date', 'date'], ['stockist_code', 'stk'], ['batch_no', 'batch'], ['claim_type', 'type'], ['qty', 'qty'], ['value_inr', 'value'], ['status', 'status'], ['verdict', 'verdict'], ['reasons', r => r.checks.filter(x => x.status !== 'pass').map(x => `${x.detail} [${x.clause}]`).join(' | ')], ['source', 'src']])); });
 
 /* ---------------- planner ---------------- */
 function initPlanner() {
